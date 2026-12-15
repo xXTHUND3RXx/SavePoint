@@ -36,6 +36,7 @@ input, select { background: var(--panel); border: 1px solid var(--line); border-
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
   display: flex; flex-direction: column; border-top: 3px solid var(--backlog); }
 .card.status-playing { border-top-color: var(--playing); }
+.card.status-paused { border-top-color: #e0a63e; }
 .card.status-completed { border-top-color: var(--completed); }
 .cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
 .cover-empty { display: grid; place-items: center; font-size: 3rem; color: var(--muted); background: #222634; }

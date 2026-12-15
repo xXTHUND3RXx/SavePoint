@@ -1,11 +1,12 @@
 /** Espelha o contrato da API em backend/src/models/game.ts. */
-export type GameStatus = 'BACKLOG' | 'PLAYING' | 'COMPLETED';
+export type GameStatus = 'BACKLOG' | 'PLAYING' | 'PAUSED' | 'COMPLETED';
 
-export const GAME_STATUSES: readonly GameStatus[] = ['BACKLOG', 'PLAYING', 'COMPLETED'];
+export const GAME_STATUSES: readonly GameStatus[] = ['BACKLOG', 'PLAYING', 'PAUSED', 'COMPLETED'];
 
 export const STATUS_LABELS: Record<GameStatus, string> = {
   BACKLOG: 'Ainda não começou',
   PLAYING: 'Jogando',
+  PAUSED: 'Pausado',
   COMPLETED: 'Concluído',
 };
 
