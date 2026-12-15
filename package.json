@@ -7,6 +7,11 @@
     "test": "npm --prefix backend test && npm --prefix frontend test",
     "dev": "npm --prefix backend run dev",
     "mcp:build": "npm --prefix mcp/savepoint-mcp-server run build",
-    "dev:frontend": "npm --prefix frontend run dev"
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend ci && npm --prefix frontend ci && npm --prefix backend run build && npm --prefix frontend run build",
+    "start": "npm --prefix backend start"
+  },
+  "engines": {
+    "node": ">=20.12"
   }
 }
