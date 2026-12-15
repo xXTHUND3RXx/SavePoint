@@ -23,7 +23,6 @@ export function App({ api: injected }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [showSteam, setShowSteam] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,12 +54,6 @@ export function App({ api: injected }: Props) {
     }
   }
 
-  async function handleSteamImport(steamId: string) {
-    const result = await api.importSteam(steamId);
-    await load();
-    return result;
-  }
-
   async function handleStatusChange(id: number, status: GameStatus) {
     setBusyId(id);
     try {
@@ -77,17 +70,12 @@ export function App({ api: injected }: Props) {
     <div className="app">
       <header>
         <h1>SavePoint</h1>
-        <div className="actions">
-          <button type="button" className="secondary" onClick={() => setShowSteam((v) => !v)}>
-            {showSteam ? 'Fechar Steam' : 'Importar da Steam'}
-          </button>
-          <button type="button" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? 'Fechar' : '+ Novo jogo'}
-          </button>
-        </div>
+        <button type="button" onClick={() => setShowForm((v) => !v)}>
+          {showForm ? 'Fechar' : '+ Novo jogo'}
+        </button>
       </header>
 
-      {showSteam && <SteamImport onImport={handleSteamImport} />}
+      <SteamImport />
 
       {showForm && <GameForm onSubmit={handleCreate} />}
       {error && <p role="alert" className="error">{error}</p>}

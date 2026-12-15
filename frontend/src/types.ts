@@ -17,6 +17,8 @@ export interface Game {
   platform: string;
   status: GameStatus;
   hoursPlayed: number;
+  /** Última vez que jogou (ISO 8601) ou null. */
+  lastPlayedAt: string | null;
   coverUrl: string;
   statusLabel?: string;
 }
@@ -28,18 +30,11 @@ export interface NewGameInput {
   platform: string;
   status?: GameStatus;
   hoursPlayed?: number;
+  lastPlayedAt?: string | null;
   coverUrl?: string;
 }
 
 export interface GameFilters {
   status?: GameStatus;
   platform?: string;
-}
-
-export interface SteamImportResult {
-  imported: number;
-  updated: number;
-  unchanged: number;
-  /** Jogos que a IGDB não reconheceu e não foram importados. */
-  skipped: string[];
 }

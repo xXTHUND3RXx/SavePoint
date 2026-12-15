@@ -1,4 +1,4 @@
-import type { Game, GameFilters, GameStatus, NewGameInput, SteamImportResult } from '../types';
+import type { Game, GameFilters, GameStatus, NewGameInput } from '../types';
 
 /** Erro devolvido pela API no formato { error: { message, details? } }. */
 export class ApiError extends Error {
@@ -16,7 +16,6 @@ export interface GamesApi {
   list(filters?: GameFilters): Promise<{ data: Game[]; total: number }>;
   create(input: NewGameInput): Promise<Game>;
   updateStatus(id: number, status: GameStatus): Promise<Game>;
-  importSteam(steamId: string): Promise<SteamImportResult>;
 }
 
 export function createGamesApi(baseUrl = '/api', fetchFn: typeof fetch = (...a) => fetch(...a)): GamesApi {
@@ -55,13 +54,6 @@ export function createGamesApi(baseUrl = '/api', fetchFn: typeof fetch = (...a) 
       const { data } = await request<{ data: Game }>(`/games/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
-      });
-      return data;
-    },
-    async importSteam(steamId) {
-      const { data } = await request<{ data: SteamImportResult }>('/games/import/steam', {
-        method: 'POST',
-        body: JSON.stringify({ steamId }),
       });
       return data;
     },

@@ -1,56 +1,47 @@
-import { useState, type FormEvent } from 'react';
-import { ApiError } from '../api/games';
-import type { SteamImportResult } from '../types';
+import { useEffect, useState } from 'react';
 
-interface Props {
-  onImport: (steamId: string) => Promise<SteamImportResult>;
+/** Rota do backend (via proxy) que inicia o login com a Steam. */
+export const STEAM_LOGIN_URL = '/api/auth/steam';
+
+type Outcome =
+  | { kind: 'ok'; imported: number; updated: number; unchanged: number; skipped: number }
+  | { kind: 'error'; message: string };
+
+/** Lê o resultado que o backend deixa na URL ao voltar do login da Steam. */
+function readOutcome(search: string): Outcome | null {
+  const params = new URLSearchParams(search);
+  const steam = params.get('steam');
+  if (steam === 'error') return { kind: 'error', message: params.get('message') || 'Não foi possível entrar com a Steam.' };
+  if (steam !== 'ok') return null;
+
+  const count = (name: string) => Number(params.get(name)) || 0;
+  return { kind: 'ok', imported: count('imported'), updated: count('updated'), unchanged: count('unchanged'), skipped: count('skipped') };
 }
 
-export function SteamImport({ onImport }: Props) {
-  const [steamId, setSteamId] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<SteamImportResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function SteamImport() {
+  const [outcome] = useState(() => readOutcome(window.location.search));
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setResult(null);
-    setError(null);
-    try {
-      setResult(await onImport(steamId.trim()));
-    } catch (err) {
-      setError(err instanceof ApiError ? [err.message, ...err.details].join(' ') : 'Erro inesperado.');
-    } finally {
-      setLoading(false);
-    }
-  }
+  // Limpa a URL para que um F5 não mostre o resultado de novo.
+  useEffect(() => {
+    if (outcome) window.history.replaceState(null, '', window.location.pathname);
+  }, [outcome]);
 
   return (
-    <section className="steam-import" aria-label="Importar da Steam">
-      <form onSubmit={handleSubmit}>
-        <label>
-          SteamID64, nome do perfil ou link do perfil
-          <input required value={steamId} onChange={(e) => setSteamId(e.target.value)} placeholder="76561198000000000" />
-        </label>
-        <button type="submit" disabled={loading}>
-          {loading ? 'Importando…' : 'Importar'}
-        </button>
-      </form>
-      <p className="hint">Os detalhes dos jogos do perfil Steam precisam estar públicos. Jogos já importados só têm as horas atualizadas.</p>
+    <section className="steam-import" aria-label="Steam">
+      <div className="steam-sync">
+        <a className="button" href={STEAM_LOGIN_URL}>
+          Entrar com a Steam
+        </a>
+        <span className="hint">Importa sua biblioteca. Os detalhes dos jogos do perfil precisam estar públicos.</span>
+      </div>
 
-      {error && <p role="alert" className="error">{error}</p>}
-      {result && (
+      {outcome?.kind === 'error' && <p role="alert" className="error">{outcome.message}</p>}
+      {outcome?.kind === 'ok' && (
         <div role="status" className="import-result">
           <p>
-            {result.imported} importados · {result.updated} atualizados · {result.unchanged} sem mudanças
+            {outcome.imported} importados · {outcome.updated} atualizados · {outcome.unchanged} sem mudanças
           </p>
-          {result.skipped.length > 0 && (
-            <details>
-              <summary>{result.skipped.length} não reconhecidos pela IGDB</summary>
-              <ul>{result.skipped.map((name) => <li key={name}>{name}</li>)}</ul>
-            </details>
-          )}
+          {outcome.skipped > 0 && <p className="hint">{outcome.skipped} não reconhecidos pela IGDB (não importados).</p>}
         </div>
       )}
     </section>

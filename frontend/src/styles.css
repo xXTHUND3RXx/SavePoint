@@ -44,12 +44,14 @@ input, select { background: var(--panel); border: 1px solid var(--line); border-
 .meta { margin: 0; color: var(--muted); font-size: .85rem; }
 .status-select { margin-top: auto; padding-top: 8px; }
 
-.actions { display: flex; gap: 8px; }
 button.secondary { background: var(--panel); border: 1px solid var(--line); }
 .steam-import { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
-.steam-import form { display: flex; gap: 12px; align-items: end; }
-.steam-import label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
 .hint { color: var(--muted); font-size: .8rem; margin: 8px 0 0; }
 .import-result { margin-top: 12px; }
 .import-result p { margin: 0; }
 .import-result ul { max-height: 160px; overflow: auto; color: var(--muted); }
+
+.steam-sync { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.steam-sync .hint { margin: 0; }
+a.button { background: #1b2838; border: 1px solid #66c0f4; color: #fff; border-radius: 8px; padding: 8px 14px; text-decoration: none; font-weight: 600; }
+a.button:hover { background: #2a475e; }

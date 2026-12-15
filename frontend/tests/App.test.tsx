@@ -7,7 +7,7 @@ import type { Game } from '../src/types';
 
 function makeGame(overrides: Partial<Game> = {}): Game {
   return { id: 1, externalId: 100, title: 'Hollow Knight', genre: 'Metroidvania', platform: 'PC',
-    status: 'BACKLOG', hoursPlayed: 0, coverUrl: '', ...overrides };
+    status: 'BACKLOG', hoursPlayed: 0, lastPlayedAt: null, coverUrl: '', ...overrides };
 }
 
 function fakeApi(initial: Game[]): GamesApi {
@@ -23,10 +23,6 @@ function fakeApi(initial: Game[]): GamesApi {
       games.push(game);
       return game;
     }),
-    importSteam: vi.fn(async () => {
-      games.push(makeGame({ id: games.length + 1, title: 'Portal 2', platform: 'PC (Steam)' }));
-      return { imported: 1, updated: 0, unchanged: 0, skipped: ['Jogo Obscuro'] };
-    }),
     updateStatus: vi.fn(async (id, status) => {
       games = games.map((g) => (g.id === id ? { ...g, status } : g));
       return games.find((g) => g.id === id)!;
@@ -40,6 +36,17 @@ describe('App', () => {
     expect(await screen.findByRole('article', { name: 'Hollow Knight' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Celeste' })).toBeInTheDocument();
     expect(screen.getByText('2 jogos')).toBeInTheDocument();
+  });
+
+  it('mostra a última vez que jogou ou "Nunca jogou"', async () => {
+    render(<App api={fakeApi([
+      makeGame({ lastPlayedAt: '2026-12-01T15:00:00.000Z' }),
+      makeGame({ id: 2, title: 'Celeste' }),
+    ])} />);
+
+    const played = await screen.findByRole('article', { name: 'Hollow Knight' });
+    expect(within(played).getByText(/^Jogou em 1 de dez\.? de 2026$/)).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Celeste' })).getByText('Nunca jogou')).toBeInTheDocument();
   });
 
   it('filtra por status ao clicar na aba', async () => {
@@ -70,8 +77,9 @@ describe('App', () => {
     await userEvent.type(screen.getByLabelText('Gênero'), 'Roguelike');
     await userEvent.type(screen.getByLabelText('Plataforma'), 'Switch');
     await userEvent.type(screen.getByLabelText('ID na IGDB'), '113112');
+    await userEvent.type(screen.getByLabelText('Última vez que jogou'), '2026-11-20');
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar jogo' }));
-    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Hades', externalId: 113112, hoursPlayed: 0 }));
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Hades', externalId: 113112, hoursPlayed: 0, lastPlayedAt: '2026-11-20' }));
     expect(await screen.findByRole('article', { name: 'Hades' })).toBeInTheDocument();
   });
 
@@ -82,28 +90,26 @@ describe('App', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('backend está rodando');
   });
 
-  it('importa da Steam, mostra o resumo e atualiza a lista', async () => {
-    const api = fakeApi([]);
-    render(<App api={api} />);
-    await screen.findByText(/Nenhum jogo encontrado/);
-    await userEvent.click(screen.getByRole('button', { name: 'Importar da Steam' }));
-    await userEvent.type(screen.getByLabelText(/SteamID64/), ' meu_perfil ');
-    await userEvent.click(screen.getByRole('button', { name: 'Importar' }));
-
-    expect(api.importSteam).toHaveBeenCalledWith('meu_perfil');
-    expect(await screen.findByRole('status')).toHaveTextContent('1 importados');
-    expect(screen.getByText('1 não reconhecidos pela IGDB')).toBeInTheDocument();
-    expect(await screen.findByRole('article', { name: 'Portal 2' })).toBeInTheDocument();
+  it('tem um único botão que leva ao login com a Steam', async () => {
+    render(<App api={fakeApi([])} />);
+    const login = await screen.findByRole('link', { name: 'Entrar com a Steam' });
+    expect(login).toHaveAttribute('href', '/api/auth/steam');
+    expect(screen.queryByLabelText(/SteamID/)).not.toBeInTheDocument();
   });
 
-  it('mostra o erro quando a importação da Steam falha', async () => {
-    const api = fakeApi([]);
-    api.importSteam = vi.fn().mockRejectedValue(new ApiError('Nenhum jogo encontrado. Deixe o perfil público.', 422));
-    render(<App api={api} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Importar da Steam' }));
-    await userEvent.type(screen.getByLabelText(/SteamID64/), '76561198000000000');
-    await userEvent.click(screen.getByRole('button', { name: 'Importar' }));
+  it('mostra o resumo da importação ao voltar do login e limpa a URL', async () => {
+    window.history.replaceState(null, '', '/?steam=ok&imported=12&updated=3&unchanged=5&skipped=2');
+    render(<App api={fakeApi([makeGame()])} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('perfil público');
+    expect(await screen.findByRole('status')).toHaveTextContent('12 importados · 3 atualizados · 5 sem mudanças');
+    expect(screen.getByText(/2 não reconhecidos pela IGDB/)).toBeInTheDocument();
+    expect(window.location.search).toBe('');
+  });
+
+  it('mostra a mensagem de erro ao voltar do login com falha', async () => {
+    window.history.replaceState(null, '', '/?steam=error&message=Nenhum+jogo+encontrado.+Deixe+o+perfil+p%C3%BAblico.');
+    render(<App api={fakeApi([])} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nenhum jogo encontrado. Deixe o perfil público.');
   });
 });

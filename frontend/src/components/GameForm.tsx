@@ -6,7 +6,7 @@ interface Props {
   onSubmit: (input: NewGameInput) => Promise<void>;
 }
 
-const EMPTY = { externalId: '', title: '', genre: '', platform: '', status: 'BACKLOG' as GameStatus, hoursPlayed: '0', coverUrl: '' };
+const EMPTY = { externalId: '', title: '', genre: '', platform: '', status: 'BACKLOG' as GameStatus, hoursPlayed: '0', lastPlayedAt: '', coverUrl: '' };
 
 export function GameForm({ onSubmit }: Props) {
   const [fields, setFields] = useState(EMPTY);
@@ -26,6 +26,7 @@ export function GameForm({ onSubmit }: Props) {
         platform: fields.platform,
         status: fields.status,
         hoursPlayed: Number(fields.hoursPlayed),
+        ...(fields.lastPlayedAt ? { lastPlayedAt: fields.lastPlayedAt } : {}),
         ...(fields.coverUrl.trim() ? { coverUrl: fields.coverUrl.trim() } : {}),
       });
       setFields(EMPTY);
@@ -48,6 +49,7 @@ export function GameForm({ onSubmit }: Props) {
         </select>
       </label>
       <label>Horas jogadas<input type="number" min="0" step="0.5" value={fields.hoursPlayed} onChange={set('hoursPlayed')} /></label>
+      <label>Última vez que jogou<input type="date" value={fields.lastPlayedAt} onChange={set('lastPlayedAt')} /></label>
       <label className="wide">URL da capa (opcional, senão busca na IGDB)<input type="url" value={fields.coverUrl} onChange={set('coverUrl')} /></label>
       <button type="submit" disabled={submitting}>{submitting ? 'Salvando…' : 'Adicionar jogo'}</button>
     </form>
