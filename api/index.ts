@@ -18,9 +18,14 @@ function misconfigured(message: string) {
   };
 }
 
-// Falha fechada: sem senha o app ficaria aberto; sem banco os jogos se perderiam (a Vercel não tem disco persistente).
-export default !config.accessPassword
-  ? misconfigured('ACCESS_PASSWORD é obrigatória. Defina a variável de ambiente no projeto da Vercel.')
+// Falha fechada: sem senha (e sem OPEN_ACCESS=true) o app ficaria aberto por engano; sem banco os jogos se perderiam
+// (a Vercel não tem disco persistente).
+if (!config.accessPassword && config.openAccess) {
+  console.warn('ATENÇÃO: app aberto, sem senha (OPEN_ACCESS=true).');
+}
+
+export default !config.accessPassword && !config.openAccess
+  ? misconfigured('Defina ACCESS_PASSWORD no projeto da Vercel (ou OPEN_ACCESS=true para deixar o app aberto de propósito).')
   : !config.databaseUrl
     ? misconfigured('DATABASE_URL é obrigatória na Vercel (não há disco persistente). Conecte um banco Postgres ao projeto.')
     : createDefaultApp(config);

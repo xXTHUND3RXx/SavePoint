@@ -46,4 +46,11 @@ describe('loadConfig (deploy)', () => {
       loadConfig({ VERCEL_PROJECT_PRODUCTION_URL: 'savepoint.vercel.app', APP_URL: 'https://meu-dominio.com' }).appUrl,
     ).toBe('https://meu-dominio.com');
   });
+
+  it('OPEN_ACCESS só vale com o texto exato "true"', () => {
+    expect(loadConfig({}).openAccess).toBe(false);
+    expect(loadConfig({ OPEN_ACCESS: 'true' }).openAccess).toBe(true);
+    expect(loadConfig({ OPEN_ACCESS: '1' }).openAccess).toBe(false);
+    expect(loadConfig({ OPEN_ACCESS: 'false' }).openAccess).toBe(false);
+  });
 });

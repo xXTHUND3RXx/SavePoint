@@ -13,6 +13,8 @@ export interface AppConfig {
   appUrl: string;
   /** Senha única de acesso ao app; `null` = sem senha. */
   accessPassword: string | null;
+  /** `OPEN_ACCESS=true`: em produção, permite rodar sem senha de propósito (ex.: demonstração). */
+  openAccess: boolean;
   /** Conexão PostgreSQL (Neon/Vercel). Sem ela, os jogos ficam no arquivo JSON. */
   databaseUrl: string | null;
   /** Em produção a senha é obrigatória. */
@@ -52,6 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     igdb: clientId && clientSecret ? { clientId, clientSecret } : null,
     steamApiKey: env.STEAM_API_KEY?.trim() || null,
     accessPassword: env.ACCESS_PASSWORD || null,
+    openAccess: env.OPEN_ACCESS === 'true',
     databaseUrl: env.DATABASE_URL?.trim() || env.POSTGRES_URL?.trim() || null,
     isProduction: env.NODE_ENV === 'production' || Boolean(env.RAILWAY_ENVIRONMENT) || Boolean(env.VERCEL),
     staticDir: resolve(BACKEND_ROOT, '..', 'frontend', 'dist'),
