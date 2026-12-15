@@ -4,7 +4,7 @@ Servidor MCP local para consultar a biblioteca SavePoint e atualizar o progresso
 
 ## Ferramentas
 - `listar_jogos`: lista todos os jogos ou filtra por status e/ou plataforma.
-- `atualizar_status_jogo`: altera o status para `BACKLOG`, `PLAYING` ou `COMPLETED`.
+- `atualizar_status_jogo`: altera o status para `BACKLOG`, `PLAYING`, `PAUSED` ou `COMPLETED`.
 
 ## Requisitos
 - Node.js 20.12 ou mais recente.

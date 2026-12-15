@@ -8,7 +8,7 @@ if (apiUrl.protocol !== "http:" || !localHosts.has(apiUrl.hostname)) {
   throw new Error("SAVEPOINT_API_URL deve apontar para HTTP local: localhost, 127.0.0.1 ou ::1.");
 }
 const baseUrl = apiUrl.toString().replace(/\/$/, "");
-const statuses = ["BACKLOG", "PLAYING", "COMPLETED"] as const;
+const statuses = ["BACKLOG", "PLAYING", "PAUSED", "COMPLETED"] as const;
 type GameStatus = (typeof statuses)[number];
 
 async function callApi(path: string, init?: RequestInit): Promise<unknown> {
@@ -34,7 +34,7 @@ const server = new McpServer({ name: "savepoint-mcp-server", version: "1.0.0" })
 
 server.tool(
   "listar_jogos",
-  "Consulta a biblioteca SavePoint. Pode filtrar por status (BACKLOG, PLAYING ou COMPLETED) e plataforma.",
+  "Consulta a biblioteca SavePoint. Pode filtrar por status (BACKLOG, PLAYING, PAUSED ou COMPLETED) e plataforma.",
   {
     status: z.enum(statuses).optional().describe("Status de progresso opcional."),
     platform: z.string().trim().min(1).max(80).optional().describe("Nome da plataforma, até 80 caracteres.")
@@ -58,7 +58,7 @@ server.tool(
   "Atualiza o progresso de um jogo cadastrado no SavePoint. Use o ID obtido em listar_jogos.",
   {
     id: z.number().int().positive().describe("ID positivo do jogo."),
-    status: z.enum(statuses).describe("Novo status: BACKLOG, PLAYING ou COMPLETED.")
+    status: z.enum(statuses).describe("Novo status: BACKLOG, PLAYING, PAUSED ou COMPLETED.")
   },
   async ({ id, status }: { id: number; status: GameStatus }) => {
     try {
