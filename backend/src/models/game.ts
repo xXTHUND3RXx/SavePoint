@@ -41,6 +41,8 @@ export interface Game {
   status: GameStatus;
   /** Horas jogadas. */
   hoursPlayed: number;
+  /** Última vez que jogou (ISO 8601) ou `null` se não se sabe / nunca jogou. */
+  lastPlayedAt: string | null;
   /** Endereço da imagem de capa. */
   coverUrl: string;
 }

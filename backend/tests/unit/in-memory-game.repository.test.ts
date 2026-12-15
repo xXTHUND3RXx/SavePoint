@@ -78,12 +78,23 @@ describe('InMemoryGameRepository', () => {
     expect(await repository.findByExternalId(78)).toBeUndefined();
   });
 
-  it('atualiza as horas jogadas sem mexer no status', async () => {
+  it('atualiza horas e última vez que jogou sem mexer no status', async () => {
     const repository = new InMemoryGameRepository([makeGame({ id: 1, status: GameStatus.COMPLETED })]);
 
-    const updated = await repository.updateHoursPlayed(1, 12.5);
+    const updated = await repository.updatePlaytime(1, { hoursPlayed: 12.5, lastPlayedAt: '2026-12-01T10:00:00.000Z' });
 
-    expect(updated).toMatchObject({ hoursPlayed: 12.5, status: GameStatus.COMPLETED });
-    expect(await repository.updateHoursPlayed(99, 1)).toBeUndefined();
+    expect(updated).toMatchObject({
+      hoursPlayed: 12.5,
+      lastPlayedAt: '2026-12-01T10:00:00.000Z',
+      status: GameStatus.COMPLETED,
+    });
+    expect(await repository.updatePlaytime(99, { hoursPlayed: 1, lastPlayedAt: null })).toBeUndefined();
+  });
+
+  it('trata jogos salvos antes de existir lastPlayedAt como null', async () => {
+    const { lastPlayedAt: _l, ...antigo } = makeGame({ id: 1 });
+    const repository = new InMemoryGameRepository([antigo as never]);
+
+    expect((await repository.findById(1))?.lastPlayedAt).toBeNull();
   });
 });

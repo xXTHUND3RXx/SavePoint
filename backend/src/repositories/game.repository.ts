@@ -1,5 +1,7 @@
 import { Game, GameFilters, GameStatus, NewGame } from '../models/game';
 
+export type Playtime = Pick<Game, 'hoursPlayed' | 'lastPlayedAt'>;
+
 /**
  * Contrato de acesso aos dados dos jogos.
  * Trocar o armazenamento (arquivo JSON, memória, banco de dados) significa
@@ -11,5 +13,6 @@ export interface GameRepository {
   findByExternalId(externalId: number): Promise<Game | undefined>;
   create(data: NewGame): Promise<Game>;
   updateStatus(id: number, status: GameStatus): Promise<Game | undefined>;
-  updateHoursPlayed(id: number, hoursPlayed: number): Promise<Game | undefined>;
+  /** Atualiza horas jogadas e última vez que jogou (não mexe no status). */
+  updatePlaytime(id: number, playtime: Playtime): Promise<Game | undefined>;
 }

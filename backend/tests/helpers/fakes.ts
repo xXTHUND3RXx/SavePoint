@@ -29,6 +29,7 @@ export function makeGame(overrides: Partial<Game> = {}): Game {
     platform: 'PC',
     status: GameStatus.BACKLOG,
     hoursPlayed: 0,
+    lastPlayedAt: null,
     coverUrl: '',
     ...overrides,
   };

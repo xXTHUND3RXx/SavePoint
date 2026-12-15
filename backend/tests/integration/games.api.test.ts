@@ -40,6 +40,7 @@ describe('API /games', () => {
           status: 'BACKLOG',
           statusLabel: 'Ainda não começou',
           hoursPlayed: 0,
+          lastPlayedAt: null,
           coverUrl: COVER,
         },
       });

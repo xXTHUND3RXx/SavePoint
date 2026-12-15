@@ -15,6 +15,7 @@ function makeInput(overrides: Partial<CreateGameInput> = {}): CreateGameInput {
     platform: 'PC',
     status: GameStatus.BACKLOG,
     hoursPlayed: 0,
+    lastPlayedAt: null,
     ...overrides,
   };
 }

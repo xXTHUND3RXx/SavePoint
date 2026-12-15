@@ -10,7 +10,7 @@ export class SteamError extends AppError {
 }
 
 interface OwnedGamesResponse {
-  response?: { games?: { appid: number; name?: string; playtime_forever?: number }[] };
+  response?: { games?: { appid: number; name?: string; playtime_forever?: number; rtime_last_played?: number }[] };
 }
 
 interface VanityResponse {
@@ -40,6 +40,8 @@ export class SteamService implements SteamLibraryProvider {
       appId: game.appid,
       name: game.name ?? `App ${game.appid}`,
       playtimeMinutes: game.playtime_forever ?? 0,
+      // Segundos Unix; 0 quando nunca jogou.
+      lastPlayedAt: game.rtime_last_played ? new Date(game.rtime_last_played * 1000) : null,
     }));
   }
 

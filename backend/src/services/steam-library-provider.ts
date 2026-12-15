@@ -4,6 +4,8 @@ export interface SteamOwnedGame {
   name: string;
   /** Tempo jogado, em minutos. */
   playtimeMinutes: number;
+  /** Última vez que abriu o jogo; `null` se nunca abriu (ou a Steam não sabe). */
+  lastPlayedAt: Date | null;
 }
 
 /** Fonte da biblioteca de um jogador na Steam. */

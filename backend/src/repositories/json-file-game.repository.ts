@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { Game, GameFilters, GameStatus, NewGame } from '../models/game';
-import { GameRepository } from './game.repository';
+import { GameRepository, Playtime } from './game.repository';
 import { InMemoryGameRepository } from './in-memory-game.repository';
 
 /**
@@ -40,9 +40,9 @@ export class JsonFileGameRepository implements GameRepository {
     return game;
   }
 
-  async updateHoursPlayed(id: number, hoursPlayed: number): Promise<Game | undefined> {
+  async updatePlaytime(id: number, playtime: Playtime): Promise<Game | undefined> {
     const store = await this.load();
-    const game = await store.updateHoursPlayed(id, hoursPlayed);
+    const game = await store.updatePlaytime(id, playtime);
     if (game) await this.persist(store);
     return game;
   }

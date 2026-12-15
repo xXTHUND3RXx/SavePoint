@@ -28,6 +28,7 @@ describe('parseCreateGameInput', () => {
       platform: 'PC',
       status: 'BACKLOG',
       hoursPlayed: 0,
+      lastPlayedAt: null,
       coverUrl: undefined,
     });
   });
@@ -47,6 +48,13 @@ describe('parseCreateGameInput', () => {
     expect(input.status).toBe('PLAYING');
     expect(input.hoursPlayed).toBe(12.5);
     expect(input.coverUrl).toBe('https://exemplo.com/capa.jpg');
+  });
+
+  it('aceita e normaliza a última vez que jogou', () => {
+    expect(parseCreateGameInput(makeGamePayload({ lastPlayedAt: '2026-12-01' })).lastPlayedAt).toBe(
+      '2026-12-01T00:00:00.000Z',
+    );
+    expect(parseCreateGameInput(makeGamePayload({ lastPlayedAt: null })).lastPlayedAt).toBeNull();
   });
 
   it('lista todos os campos obrigatórios ausentes de uma vez', () => {
@@ -69,6 +77,8 @@ describe('parseCreateGameInput', () => {
     ['horas como texto', { hoursPlayed: '10' }, 'hoursPlayed'],
     ['capa sem http', { coverUrl: 'ftp://capa.jpg' }, 'coverUrl'],
     ['capa inválida', { coverUrl: 'não é url' }, 'coverUrl'],
+    ['data inválida', { lastPlayedAt: 'ontem' }, 'lastPlayedAt'],
+    ['data como número', { lastPlayedAt: 1765700000 }, 'lastPlayedAt'],
   ])('rejeita %s', (_caso, override, field) => {
     const error = captureError(() => parseCreateGameInput(makeGamePayload(override)));
 

@@ -60,9 +60,9 @@ describe('JsonFileGameRepository', () => {
     const repository = new JsonFileGameRepository(filePath);
     const created = await repository.create(data);
 
-    await repository.updateHoursPlayed(created.id, 8);
+    await repository.updatePlaytime(created.id, { hoursPlayed: 8, lastPlayedAt: '2026-12-01T10:00:00.000Z' });
 
-    expect((await readSaved())[0].hoursPlayed).toBe(8);
+    expect((await readSaved())[0]).toMatchObject({ hoursPlayed: 8, lastPlayedAt: '2026-12-01T10:00:00.000Z' });
     expect((await repository.findByExternalId(77))?.id).toBe(created.id);
   });
 

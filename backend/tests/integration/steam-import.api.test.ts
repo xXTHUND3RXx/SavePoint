@@ -8,8 +8,8 @@ function buildApp(withSteam = true) {
   const repository = new InMemoryGameRepository();
   const steam = new FakeSteamLibraryProvider({
     [STEAM_ID]: [
-      { appId: 620, name: 'Portal 2', playtimeMinutes: 120 },
-      { appId: 999, name: 'Jogo Obscuro', playtimeMinutes: 0 },
+      { appId: 620, name: 'Portal 2', playtimeMinutes: 120, lastPlayedAt: new Date() },
+      { appId: 999, name: 'Jogo Obscuro', playtimeMinutes: 0, lastPlayedAt: null },
     ],
   });
   const catalog = new FakeGameCatalog({ 620: { externalId: 72, genre: 'Puzzle', coverUrl: null } });

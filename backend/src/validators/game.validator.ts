@@ -9,6 +9,7 @@ export interface CreateGameInput {
   platform: string;
   status: GameStatus;
   hoursPlayed: number;
+  lastPlayedAt: string | null;
   /** Opcional: se não vier, a capa é buscada na IGDB. */
   coverUrl?: string;
 }
@@ -46,7 +47,7 @@ export function parseCreateGameInput(rawBody: unknown): CreateGameInput {
   const body = asObject(rawBody);
   const errors: string[] = [];
 
-  const { externalId, status, hoursPlayed, coverUrl } = body;
+  const { externalId, status, hoursPlayed, coverUrl, lastPlayedAt } = body;
 
   if (typeof externalId !== 'number' || !Number.isInteger(externalId) || externalId <= 0) {
     errors.push('"externalId" é obrigatório e deve ser um número inteiro positivo (id do jogo na IGDB).');
@@ -67,6 +68,16 @@ export function parseCreateGameInput(rawBody: unknown): CreateGameInput {
     errors.push('"hoursPlayed" deve ser um número maior ou igual a zero.');
   }
 
+  let lastPlayed: string | null = null;
+  if (lastPlayedAt !== undefined && lastPlayedAt !== null) {
+    const date = typeof lastPlayedAt === 'string' ? new Date(lastPlayedAt) : new Date(NaN);
+    if (Number.isNaN(date.getTime())) {
+      errors.push('"lastPlayedAt" deve ser uma data válida (ISO 8601, ex.: 2026-12-14).');
+    } else {
+      lastPlayed = date.toISOString();
+    }
+  }
+
   if (coverUrl !== undefined && (typeof coverUrl !== 'string' || !isHttpUrl(coverUrl))) {
     errors.push('"coverUrl" deve ser um endereço http(s) válido.');
   }
@@ -80,6 +91,7 @@ export function parseCreateGameInput(rawBody: unknown): CreateGameInput {
     platform,
     status: (status as GameStatus | undefined) ?? GameStatus.BACKLOG,
     hoursPlayed: (hoursPlayed as number | undefined) ?? 0,
+    lastPlayedAt: lastPlayed,
     coverUrl: coverUrl as string | undefined,
   };
 }

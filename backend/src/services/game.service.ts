@@ -26,6 +26,7 @@ export class GameService {
       platform: input.platform,
       status: input.status,
       hoursPlayed: input.hoursPlayed,
+      lastPlayedAt: input.lastPlayedAt,
       coverUrl,
     });
   }

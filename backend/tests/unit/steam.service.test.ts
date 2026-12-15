@@ -7,14 +7,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe('SteamService', () => {
   it('lista os jogos da conta convertendo os campos', async () => {
     const fetchFn = jest.fn().mockResolvedValue(
-      jsonResponse({ response: { games: [{ appid: 620, name: 'Portal 2', playtime_forever: 90 }, { appid: 10 }] } }),
+      jsonResponse({ response: { games: [{ appid: 620, name: 'Portal 2', playtime_forever: 90, rtime_last_played: 1765700000 }, { appid: 10, rtime_last_played: 0 }] } }),
     );
 
     const games = await new SteamService('chave', fetchFn).getOwnedGames('76561198000000000');
 
     expect(games).toEqual([
-      { appId: 620, name: 'Portal 2', playtimeMinutes: 90 },
-      { appId: 10, name: 'App 10', playtimeMinutes: 0 },
+      { appId: 620, name: 'Portal 2', playtimeMinutes: 90, lastPlayedAt: new Date(1765700000 * 1000) },
+      { appId: 10, name: 'App 10', playtimeMinutes: 0, lastPlayedAt: null },
     ]);
     const url = new URL(fetchFn.mock.calls[0][0]);
     expect(url.pathname).toBe('/IPlayerService/GetOwnedGames/v1/');

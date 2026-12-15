@@ -9,6 +9,8 @@ export interface AppConfig {
   dataFile: string;
   igdb: IgdbCredentials | null;
   steamApiKey: string | null;
+  /** Endereço do frontend (login com a Steam volta para ele). */
+  appUrl: string;
 }
 
 /** Carrega o arquivo .env, se existir. */
@@ -34,5 +36,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     dataFile: resolve(BACKEND_ROOT, env.DATA_FILE ?? 'data/games.json'),
     igdb: clientId && clientSecret ? { clientId, clientSecret } : null,
     steamApiKey: env.STEAM_API_KEY?.trim() || null,
+    appUrl: (env.APP_URL?.trim() || 'http://localhost:5173').replace(/\/+$/, ''),
   };
 }
