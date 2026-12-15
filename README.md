@@ -45,7 +45,7 @@ npm run dev            # API em http://localhost:3333
 Sem as chaves da IGDB a API funciona normalmente, só não busca as capas sozinha.
 Para obter as chaves, crie um app em <https://dev.twitch.tv/console/apps> (a IGDB usa login da Twitch).
 
-Para importar a biblioteca da Steam, preencha também `STEAM_API_KEY` (gerada em <https://steamcommunity.com/dev/apikey>) e deixe os detalhes dos jogos do perfil como públicos.
+Para importar a biblioteca da Steam, preencha também `STEAM_API_KEY` (gerada em <https://steamcommunity.com/dev/apikey>) e deixe os detalhes dos jogos do perfil como públicos. Na tela, o botão **Entrar com a Steam** faz o login e importa a biblioteca.
 
 ## Como rodar os testes
 
@@ -72,6 +72,7 @@ Ou dentro de `backend/`:
 | `POST`  | `/games`            | Cadastrar jogo        |
 | `GET`   | `/games`            | Listar jogos (aceita `?status=` e `?platform=`) |
 | `PATCH` | `/games/:id/status` | Atualizar status      |
+| `GET`   | `/auth/steam`       | Entrar com a Steam e importar a biblioteca (redireciona) |
 | `POST`  | `/games/import/steam` | Importar a biblioteca da Steam (`{ "steamId": "..." }`) |
 
 ### Status de progresso
@@ -84,7 +85,7 @@ Ou dentro de `backend/`:
 
 ### Exemplos
 
-Cadastrar um jogo (`externalId` é o id do jogo na IGDB; `status`, `hoursPlayed` e `coverUrl` são opcionais):
+Cadastrar um jogo (`externalId` é o id do jogo na IGDB; `status`, `hoursPlayed`, `lastPlayedAt` e `coverUrl` são opcionais):
 
 ```bash
 curl -X POST http://localhost:3333/games \
@@ -102,6 +103,7 @@ curl -X POST http://localhost:3333/games \
     "platform": "PC",
     "status": "BACKLOG",
     "hoursPlayed": 0,
+    "lastPlayedAt": null,
     "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/....jpg",
     "statusLabel": "Ainda não começou"
   }

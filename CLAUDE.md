@@ -23,6 +23,7 @@ SavePoint: aplicação para jogadores organizarem a biblioteca de jogos, acompan
 - O backend não tem CORS: o navegador chama `/api/...` e o proxy do Vite repassa para `http://localhost:3333` (`SAVEPOINT_API_URL` muda o destino).
 - `src/types.ts` espelha o contrato da API; `src/api/games.ts` é o único lugar que faz `fetch` (`createGamesApi`, erros viram `ApiError`).
 - `App` recebe `api` por prop: os testes injetam uma API falsa, nunca chamam o backend real.
+- O botão "Entrar com a Steam" é um link para `/api/auth/steam` (login OpenID, ver "Importação da Steam"). Ao voltar, o backend redireciona para `/?steam=ok&imported=..` ou `/?steam=error&message=..`; `SteamImport` lê isso, mostra o resumo e limpa a URL.
 - `npm run typecheck`, `npm test` e `npm run build` devem passar. `npm test` na raiz roda backend e frontend.
 
 ## Comandos
@@ -80,12 +81,14 @@ interface Game {
   platform: string;
   status: GameStatus;  // 'BACKLOG' | 'PLAYING' | 'COMPLETED'
   hoursPlayed: number; // >= 0
+  lastPlayedAt: string | null; // ISO 8601; null = nunca jogou / não se sabe
   coverUrl: string;    // '' quando não há capa
 }
 ```
 
 - `BACKLOG` = ainda não começou · `PLAYING` = está jogando · `COMPLETED` = concluído.
-- No cadastro, `status` padrão é `BACKLOG` e `hoursPlayed` padrão é `0`.
+- No cadastro, `status` padrão é `BACKLOG`, `hoursPlayed` padrão é `0` e `lastPlayedAt` padrão é `null` (aceita data ISO, normalizada com `toISOString`).
+- Jogos salvos antes de `lastPlayedAt` existir são lidos com `lastPlayedAt: null`.
 - Se `coverUrl` não vier no cadastro, o `GameService` busca na IGDB pelo `externalId`. **Falha da IGDB não impede o cadastro**: o jogo é salvo com `coverUrl: ''` e um aviso vai para o log.
 - Filtro por `platform` ignora maiúsculas/minúsculas; filtros `status` e `platform` podem ser combinados.
 
@@ -96,15 +99,21 @@ interface Game {
 | `POST`  | `/games`            | 201 `{ data: Game }` |
 | `GET`   | `/games?status=&platform=` | 200 `{ data: Game[], total }` |
 | `PATCH` | `/games/:id/status` | 200 `{ data: Game }` (404 se não existir) |
+| `GET`   | `/auth/steam`       | 302 para o login da Steam |
+| `GET`   | `/auth/steam/callback` | 302 para o frontend com o resumo na URL |
 | `POST`  | `/games/import/steam` | 200 `{ data: { imported, updated, unchanged, skipped } }` |
 | `GET`   | `/health`           | 200 `{ status: 'ok' }` |
 
 ## Importação da Steam
 
+- **Fluxo principal: login com a Steam (OpenID 2.0).** O frontend tem um único botão que navega para `/api/auth/steam` → o backend redireciona para a Steam → a Steam volta em `/api/auth/steam/callback` → `SteamAuthService.verify` confirma a assinatura com a própria Steam (`check_authentication`), valida `return_to`/`op_endpoint`/`claimed_id` e extrai o SteamID → `SteamImportService` importa → redirect para `APP_URL` com o resumo na URL (erros também, via `message`).
+- `APP_URL` (padrão `http://localhost:5173`) é o endereço do frontend; o retorno da Steam passa pelo proxy do Vite (`/api`). Em produção, ajuste `APP_URL` para o endereço público.
+- O login não usa a chave da Steam: a chave serve só para ler a biblioteca. Sem `STEAM_API_KEY`/IGDB, `/auth/steam` volta ao frontend com mensagem de erro.
+- `POST /games/import/steam` continua existindo como API direta (sem login), mas o frontend não a usa.
 - `POST /games/import/steam` com `{ steamId }`: aceita SteamID64, nome da URL personalizada ou link do perfil. Erros: 400 (formato), 404 (perfil não existe), 422 (nenhum jogo visível: perfil privado), 502 (Steam fora), 503 (sem configuração).
 - Exige `STEAM_API_KEY` **e** as credenciais da IGDB; sem as duas, `server.ts` não injeta `steamImportService` e a rota responde 503.
 - `SteamService` (implementa `SteamLibraryProvider`) lê a biblioteca; `IgdbService` (implementa também `GameCatalog`) converte appid da Steam em `externalId`/gênero/capa via `external_games`. `SteamImportService` orquestra.
-- Regras: plataforma `PC (Steam)`; horas = minutos/60 (1 casa); status inicial `PLAYING` se há horas, senão `BACKLOG`. Jogo já existente (mesmo `externalId`) só tem as horas atualizadas: o status do jogador nunca é sobrescrito. Jogos que a IGDB não reconhece vão em `skipped`.
+- Regras: plataforma `PC (Steam)`; horas = minutos/60 (1 casa); `lastPlayedAt` vem de `rtime_last_played`. Status inicial `PLAYING` só se jogou nos últimos `RECENTLY_PLAYED_DAYS` (30) dias; senão `BACKLOG`. Jogo já existente (mesmo `externalId`) só tem horas e `lastPlayedAt` atualizados: o status do jogador nunca é sobrescrito. Jogos que a IGDB não reconhece vão em `skipped`.
 - A consulta `external_game_source = 1` da IGDB só foi testada com fetch falso; confirme com credenciais reais.
 - Os testes usam `FakeSteamLibraryProvider` e `FakeGameCatalog`; nunca chamam a Steam real.
 
