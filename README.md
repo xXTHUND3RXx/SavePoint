@@ -2,130 +2,134 @@
 
 > Quem tem muitos jogos em vários consoles e no computador acaba esquecendo quais já terminou, quais está jogando e quais ainda quer começar. O SavePoint junta tudo em uma lista só.
 
-O SavePoint é uma biblioteca pessoal de jogos: você registra seus jogos, marca em que ponto está em cada um e encontra rapidinho o que jogar a seguir.
+O **SavePoint** é uma biblioteca pessoal de jogos: você registra seus jogos (ou importa direto da Steam), marca em que ponto está em cada um e encontra rápido o que jogar a seguir.
 
-## O que já dá para fazer
+## Funcionalidades
 
-- **Cadastrar jogos**: registrar nome, gênero, plataforma, horas jogadas e capa.
-- **Listar jogos**: ver todos os jogos da biblioteca.
-- **Atualizar o progresso**: marcar se o jogo ainda não foi começado, está sendo jogado ou foi concluído.
-- **Filtrar jogos**: buscar por progresso ou por plataforma.
+- **Biblioteca de jogos** com capa, gênero, plataforma, horas jogadas e a última vez que você jogou.
+- **Acompanhamento de progresso** com quatro status: *ainda não começou*, *jogando*, *pausado* e *concluído*.
+- **Filtros** por status e por plataforma, combináveis.
+- **Importação da Steam** com um clique: o botão *Entrar com a Steam* faz o login oficial (OpenID) e traz a sua biblioteca, com horas e data da última partida. Jogos jogados recentemente entram como *jogando*, os antigos como *pausado* e os nunca abertos como *ainda não começou*. Reimportar atualiza as horas sem sobrescrever o status que você escolheu.
+- **Capas automáticas** buscadas na [IGDB](https://www.igdb.com/), um grande catálogo público de jogos.
+- **Integração com o Claude** por um servidor [MCP](mcp/savepoint-mcp-server/README.md): é possível perguntar "quais jogos de PC ainda não comecei?" ou pedir "marque Celeste como concluído".
 
-As capas dos jogos vêm automaticamente da [IGDB](https://www.igdb.com/), um grande catálogo público de jogos.
+## Tecnologias
 
-## Estrutura do projeto
+| Camada | Tecnologias |
+| --- | --- |
+| Backend | Node.js (≥ 20.12), TypeScript, Express 5 |
+| Frontend | React 19, Vite, TypeScript |
+| Persistência | PostgreSQL (`pg`) em produção; arquivo JSON local em desenvolvimento |
+| Integrações | IGDB (via autenticação Twitch), Steam Web API e Steam OpenID |
+| Testes | Jest + Supertest (backend), Vitest + Testing Library (frontend), PGlite (Postgres em memória) |
+| IA / agentes | Servidor MCP (`@modelcontextprotocol/sdk`) |
+| Deploy | Vercel (frontend estático + função serverless) ou Railway (serviço único) |
+
+## Arquitetura
+
+O projeto é um monorepo com três pacotes independentes: `backend/`, `frontend/` e `mcp/savepoint-mcp-server/`.
+
+```mermaid
+flowchart LR
+    Browser["Navegador<br/>(React)"] -->|/api| API
+    Claude["Claude<br/>(MCP)"] -->|HTTP local| API
+    subgraph API["Backend (Express)"]
+        direction TB
+        R[routes] --> C[controllers] --> V[validators] --> S[services] --> Repo[repositories]
+        C --> Views[views]
+    end
+    S --> IGDB[(IGDB)]
+    S --> Steam[(Steam)]
+    Repo --> DB[(PostgreSQL<br/>ou JSON)]
+```
+
+### Backend: MVC em camadas
+
+Uma requisição percorre `routes → controller → validator → service → repository`, e a resposta sai por uma *view*.
+
+| Pasta | Responsabilidade |
+| --- | --- |
+| `models/` | O tipo `Game`, os status e seus rótulos em português. |
+| `repositories/` | Persistência atrás de uma interface (`GameRepository`), com implementações em memória, em arquivo JSON e em PostgreSQL. |
+| `views/` | Monta o JSON de resposta (`{ data }` / `{ data, total }`). |
+| `controllers/` | Lê a requisição e delega; não contém regra de negócio. |
+| `validators/` | Converte e valida entradas, devolvendo erros descritivos em português. |
+| `services/` | Regras de negócio e integrações externas (IGDB, Steam). |
+| `middlewares/`, `errors/` | Tratamento padronizado de erros e controle de acesso. |
+
+### Decisões de projeto
+
+- **Injeção de dependências por construtor.** `createApp()` recebe repositório, provedor de capas e serviços da Steam de fora. Em produção entram as implementações reais; nos testes, fakes. Nenhum teste chama a IGDB ou a Steam de verdade.
+- **Armazenamento trocável.** Mudar de arquivo JSON para PostgreSQL foi só escrever outra implementação de `GameRepository` e escolher qual usar pela variável `DATABASE_URL`.
+- **Integrações opcionais e tolerantes a falhas.** Sem as chaves da IGDB o app funciona normalmente, só sem capas. Se a IGDB estiver fora do ar, o jogo é cadastrado mesmo assim, com a capa vazia.
+- **Login da Steam sem dependências de autenticação.** O login usa OpenID 2.0, e a resposta só é aceita depois que a própria Steam confirma a assinatura. O backend também confere se a resposta era mesmo destinada a ele.
+- **Falha fechada.** Em produção o servidor se recusa a subir sem uma política de acesso explícita (veja [Controle de acesso](#controle-de-acesso)).
+
+### Estrutura de pastas
 
 ```
 SavePoint/
-├── backend/          API (Node.js + TypeScript + Express)
-│   ├── src/          código da aplicação
-│   ├── tests/        testes automatizados (Jest)
-│   └── data/         onde os jogos ficam salvos (arquivo JSON local)
-├── mcp/
-│   └── savepoint-mcp-server/   permite ao Claude consultar a biblioteca e atualizar o progresso
-├── .mcp.json         registra o servidor MCP no Claude Code
-└── frontend/         (em breve)
+├── backend/                  API (Express + TypeScript)
+│   ├── src/                  models, repositories, services, controllers, ...
+│   └── tests/                unit/ e integration/
+├── frontend/                 interface web (React + Vite)
+├── mcp/savepoint-mcp-server/ servidor MCP para o Claude
+├── api/                      função serverless da Vercel
+├── vercel.json               configuração de deploy (Vercel)
+└── railway.json              configuração de deploy (Railway)
 ```
 
-## Usar com o Claude (MCP)
+## Como rodar localmente
 
-O Claude Code pode consultar a biblioteca e atualizar o progresso dos jogos por conversa ("quais jogos de PC ainda não comecei?"). Veja o passo a passo em [`mcp/savepoint-mcp-server/README.md`](mcp/savepoint-mcp-server/README.md).
-
-## Como rodar
-
-Requisitos: [Node.js](https://nodejs.org/) 20.12 ou mais recente.
+Requisito: [Node.js](https://nodejs.org/) 20.12 ou mais recente.
 
 ```bash
+# 1. Backend (http://localhost:3333)
 cd backend
 npm install
-cp .env.example .env   # opcional: preencha as chaves da IGDB para buscar capas
-npm run dev            # API em http://localhost:3333
+cp .env.example .env      # as chaves são opcionais, veja "Configuração"
+npm run dev
+
+# 2. Frontend, em outro terminal (http://localhost:5173)
+cd frontend
+npm install
+npm run dev
 ```
 
-Sem as chaves da IGDB a API funciona normalmente, só não busca as capas sozinha.
-Para obter as chaves, crie um app em <https://dev.twitch.tv/console/apps> (a IGDB usa login da Twitch).
+Abra <http://localhost:5173>. Em desenvolvimento o servidor do Vite encaminha `/api` para o backend, então não há configuração de CORS.
 
-Para importar a biblioteca da Steam, preencha também `STEAM_API_KEY` (gerada em <https://steamcommunity.com/dev/apikey>) e deixe os detalhes dos jogos do perfil como públicos. Na tela, o botão **Entrar com a Steam** faz o login e importa a biblioteca.
+Da raiz do projeto também funcionam `npm run dev` (backend) e `npm run dev:frontend`.
 
-## Colocar no ar (Vercel)
+## Configuração
 
-O frontend vai como site estático e o backend como uma função da Vercel no mesmo domínio. Como a Vercel não guarda arquivos entre requisições, os jogos ficam num **PostgreSQL** (o repositório cria a tabela sozinho).
+Todas as variáveis são definidas em `backend/.env` (modelo em `backend/.env.example`) e são opcionais em desenvolvimento.
 
-1. Suba o repositório no GitHub e, na [Vercel](https://vercel.com), faça **Add New → Project** e importe-o. Em *Framework Preset* deixe **Other**; o `vercel.json` já define instalação, build e saída.
-2. Em **Storage** (ou Marketplace), crie um banco **Neon (Postgres)** e conecte-o ao projeto. A integração define `DATABASE_URL` (e `POSTGRES_URL`) sozinha.
-3. Em **Settings → Environment Variables**, defina:
+| Variável | Para que serve |
+| --- | --- |
+| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Capas, gêneros e identificação dos jogos. Crie um app em <https://dev.twitch.tv/console/apps> (exige autenticação em duas etapas na Twitch). |
+| `STEAM_API_KEY` | Leitura da biblioteca Steam. Gere em <https://steamcommunity.com/dev/apikey>. A importação exige também as chaves da IGDB. |
+| `DATABASE_URL` | Conexão PostgreSQL. Vazia, os jogos ficam em `backend/data/games.json`. |
+| `ACCESS_PASSWORD` | Senha única de acesso ao app. |
+| `OPEN_ACCESS` | `true` mantém o app aberto, sem senha, mesmo em produção. |
+| `APP_URL` | Endereço público do frontend (para onde o login da Steam volta). Padrão: `http://localhost:5173`. |
+| `PORT`, `DATA_FILE` | Porta (padrão 3333) e caminho do arquivo JSON. |
 
-   | Variável | Valor |
-   | --- | --- |
-   | `OPEN_ACCESS` | `true` para deixar o app **aberto, sem senha** (ex.: demonstração para avaliadores). Ou use `ACCESS_PASSWORD` no lugar, com uma senha forte (o navegador pede ao abrir; o usuário pode ser qualquer um) |
-   | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | chaves da IGDB |
-   | `STEAM_API_KEY` | chave da Steam |
-   | `APP_URL` | *(opcional)* seu domínio próprio; sem ela, usa o domínio `*.vercel.app` do projeto |
-
-4. Faça o deploy. Depois confirme em `https://seu-projeto.vercel.app/api/health` (deve responder `{"status":"ok"}`).
-
-A função se recusa a funcionar sem `DATABASE_URL`, e sem `ACCESS_PASSWORD` ou `OPEN_ACCESS=true`, e responde o motivo. O app não tem contas de usuário: com `OPEN_ACCESS=true` **qualquer pessoa com o link vê e altera a biblioteca** (e cada login com a Steam importa os jogos daquela conta para a mesma lista); com `ACCESS_PASSWORD`, a senha é a única proteção da API. Remova `OPEN_ACCESS` e defina a senha quando a demonstração acabar. A importação da Steam de uma biblioteca grande pode levar dezenas de segundos; o limite da função está em 60 s.
-
-Para usar o banco localmente, preencha `DATABASE_URL` no `backend/.env`; vazio, os jogos ficam em `backend/data/games.json`.
-
-## Colocar no ar (Railway)
-
-O backend serve também o frontend compilado, então é um serviço só.
-
-1. Suba o repositório no GitHub e, no [Railway](https://railway.com), crie um projeto com **Deploy from GitHub repo**. O `railway.json` já define o build (`npm run build`), o start (`npm start`) e o healthcheck (`/health`).
-2. Em **Settings → Volumes**, crie um volume montado em `/data` (sem ele, os jogos somem a cada deploy).
-3. Em **Variables**, defina:
-
-   | Variável | Valor |
-   | --- | --- |
-   | `ACCESS_PASSWORD` | uma senha forte (o navegador pede ao abrir o app; o usuário pode ser qualquer um). Alternativa: `OPEN_ACCESS=true` para deixar aberto |
-   | `DATA_FILE` | `/data/games.json` |
-   | `APP_URL` | o endereço público, ex.: `https://savepoint-production.up.railway.app` |
-   | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | chaves da IGDB |
-   | `STEAM_API_KEY` | chave da Steam |
-
-4. Em **Settings → Networking**, clique em **Generate Domain** e copie o endereço para `APP_URL` (faça um redeploy depois).
-
-Em produção o servidor se recusa a subir sem `ACCESS_PASSWORD` (ou `OPEN_ACCESS=true`): o app não tem contas de usuário, a senha é a única proteção. Para testar localmente como produção: `npm run build` e, com `NODE_ENV=production` e `ACCESS_PASSWORD` definidos, `npm start`.
-
-## Como rodar os testes
-
-Da raiz do projeto:
-
-```bash
-npm test
-```
-
-Ou dentro de `backend/`:
-
-| Comando                    | O que faz                               |
-| -------------------------- | --------------------------------------- |
-| `npm test`                 | roda todos os testes                    |
-| `npm run test:unit`        | só os testes unitários                  |
-| `npm run test:integration` | só os testes das rotas da API           |
-| `npm run test:coverage`    | todos os testes com relatório de cobertura |
-| `npm run typecheck`        | verifica os tipos do TypeScript         |
+Para importar a biblioteca da Steam, os **detalhes dos jogos** do perfil precisam estar públicos.
 
 ## API
 
-| Método  | Rota                | Função                |
-| ------- | ------------------- | --------------------- |
-| `POST`  | `/games`            | Cadastrar jogo        |
-| `GET`   | `/games`            | Listar jogos (aceita `?status=` e `?platform=`) |
-| `PATCH` | `/games/:id/status` | Atualizar status      |
-| `GET`   | `/auth/steam`       | Entrar com a Steam e importar a biblioteca (redireciona) |
-| `POST`  | `/games/import/steam` | Importar a biblioteca da Steam (`{ "steamId": "..." }`) |
+As rotas respondem na raiz (`/games`) e também sob `/api` (`/api/games`), que é o caminho usado pelo frontend.
 
-### Status de progresso
+| Método | Rota | Função |
+| --- | --- | --- |
+| `POST` | `/games` | Cadastrar um jogo |
+| `GET` | `/games?status=&platform=` | Listar jogos (filtros opcionais, combináveis) |
+| `PATCH` | `/games/:id/status` | Atualizar o status |
+| `GET` | `/auth/steam` | Iniciar o login com a Steam e importar a biblioteca |
+| `POST` | `/games/import/steam` | Importar a biblioteca a partir de um SteamID (`{ "steamId": "..." }`) |
+| `GET` | `/health` | Verificação de saúde |
 
-| Valor       | Significado        |
-| ----------- | ------------------ |
-| `BACKLOG`   | Ainda não começou  |
-| `PLAYING`   | Está jogando       |
-| `PAUSED`    | Já jogou, mas parou |
-| `COMPLETED` | Jogo concluído     |
-
-### Exemplos
+**Status:** `BACKLOG` (ainda não começou), `PLAYING` (jogando), `PAUSED` (já jogou, mas parou) e `COMPLETED` (concluído).
 
 Cadastrar um jogo (`externalId` é o id do jogo na IGDB; `status`, `hoursPlayed`, `lastPlayedAt` e `coverUrl` são opcionais):
 
@@ -152,18 +156,43 @@ curl -X POST http://localhost:3333/games \
 }
 ```
 
-Listar só os jogos de PC que estão sendo jogados:
+Os erros seguem sempre o formato `{ "error": { "message": "...", "details": ["..."] } }`.
+
+## Testes
 
 ```bash
-curl "http://localhost:3333/games?status=PLAYING&platform=PC"
+npm test                       # na raiz: backend + frontend
 ```
 
-Marcar um jogo como concluído:
+Dentro de `backend/` também há `npm run test:unit`, `npm run test:integration`, `npm run test:coverage` e `npm run typecheck`.
 
-```bash
-curl -X PATCH http://localhost:3333/games/1/status \
-  -H "Content-Type: application/json" \
-  -d '{"status": "COMPLETED"}'
-```
+- **Unitários:** validadores, serviços, repositórios (o de PostgreSQL roda contra um Postgres real em memória, com PGlite) e as integrações com IGDB e Steam, sempre com `fetch` falso.
+- **Integração:** as rotas HTTP completas, com Supertest, usando repositório em memória e fakes das integrações.
+- **Frontend:** componentes e fluxos da tela com uma API falsa.
 
-Erros sempre voltam no formato `{ "error": { "message": "...", "details": ["..."] } }`.
+## Servidor MCP
+
+O pacote [`mcp/savepoint-mcp-server`](mcp/savepoint-mcp-server/README.md) expõe a biblioteca ao Claude por duas ferramentas, `listar_jogos` e `atualizar_status_jogo`. Ele não acessa os dados diretamente: conversa com a API do backend, que precisa estar rodando. O passo a passo de instalação está no README do próprio pacote.
+
+## Deploy
+
+O repositório traz configuração pronta para duas hospedagens:
+
+- **Vercel:** o frontend é servido como site estático e a API roda como função serverless (`api/index.ts`), no mesmo domínio. Como a Vercel não guarda arquivos entre requisições, é obrigatório um banco PostgreSQL (por exemplo, o Neon pelo Marketplace da Vercel), informado em `DATABASE_URL`.
+- **Railway:** um serviço único, em que o backend serve também o frontend compilado (`railway.json`). Os jogos podem ficar em um volume persistente (`DATA_FILE=/data/games.json`) ou em PostgreSQL.
+
+Nas duas, defina as variáveis da seção [Configuração](#configuração) no painel da hospedagem e configure `APP_URL` se usar domínio próprio.
+
+### Controle de acesso
+
+O SavePoint não tem contas de usuário: existe uma única biblioteca compartilhada. Por isso, em produção o servidor exige uma política explícita e **não sobe sem ela**:
+
+- `ACCESS_PASSWORD`: protege o app com uma senha (o navegador pede ao abrir; o nome de usuário é ignorado).
+- `OPEN_ACCESS=true`: deixa o app aberto de propósito, útil em demonstrações. Qualquer pessoa com o link pode ver e alterar a biblioteca, e cada login com a Steam importa os jogos daquela conta para a mesma lista.
+
+## Limitações e próximos passos
+
+- Biblioteca única, sem contas de usuário nem bibliotecas separadas por pessoa.
+- A importação da Steam cobre apenas jogos de PC (Steam) e depende de o perfil estar público.
+- A importação de bibliotecas muito grandes pode levar dezenas de segundos.
+- Ideias futuras: contas de usuário, recomendações de "o que jogar agora" com IA e histórico de horas ao longo do tempo.
