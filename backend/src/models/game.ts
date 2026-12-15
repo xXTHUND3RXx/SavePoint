@@ -6,6 +6,8 @@ export const GameStatus = {
   BACKLOG: 'BACKLOG',
   /** Está jogando. */
   PLAYING: 'PLAYING',
+  /** Já jogou, mas parou há um tempo. */
+  PAUSED: 'PAUSED',
   /** Jogo concluído. */
   COMPLETED: 'COMPLETED',
 } as const;
@@ -18,6 +20,7 @@ export const GAME_STATUSES: readonly GameStatus[] = Object.values(GameStatus);
 export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
   BACKLOG: 'Ainda não começou',
   PLAYING: 'Jogando',
+  PAUSED: 'Pausado',
   COMPLETED: 'Concluído',
 };
 

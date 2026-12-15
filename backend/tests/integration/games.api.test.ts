@@ -120,6 +120,15 @@ describe('API /games', () => {
   });
 
   describe('PATCH /games/:id/status', () => {
+    it('aceita o status PAUSED e devolve o rótulo "Pausado"', async () => {
+      const game = await createGame();
+
+      const response = await request(app).patch(`/games/${game.id}/status`).send({ status: 'PAUSED' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toMatchObject({ status: 'PAUSED', statusLabel: 'Pausado' });
+    });
+
     it('atualiza o progresso do jogo', async () => {
       const game = await createGame();
 

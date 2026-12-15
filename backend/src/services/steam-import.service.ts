@@ -7,7 +7,7 @@ import { SteamLibraryProvider } from './steam-library-provider';
 
 export const STEAM_PLATFORM = 'PC (Steam)';
 const UNKNOWN_GENRE = 'Não informado';
-/** Jogado há no máximo este tempo entra como "Jogando"; o resto, como BACKLOG. */
+/** Jogado há no máximo este tempo entra como "Jogando"; jogo antigo com horas entra como "Pausado". */
 export const RECENTLY_PLAYED_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -81,7 +81,7 @@ export class SteamImportService {
         title: game.name,
         genre: entry.genre || UNKNOWN_GENRE,
         platform: STEAM_PLATFORM,
-        status: this.playedRecently(game.lastPlayedAt) ? GameStatus.PLAYING : GameStatus.BACKLOG,
+        status: this.initialStatus(hoursPlayed, game.lastPlayedAt),
         hoursPlayed,
         lastPlayedAt,
         coverUrl: entry.coverUrl ?? coverFromSteam(game.appId),
@@ -92,9 +92,15 @@ export class SteamImportService {
     return result;
   }
 
-  /** Só conta como "Jogando" o que foi aberto nos últimos dias; jogo antigo vira BACKLOG. */
-  private playedRecently(lastPlayedAt: Date | null): boolean {
-    return lastPlayedAt !== null && this.now() - lastPlayedAt.getTime() <= RECENTLY_PLAYED_DAYS * DAY_MS;
+  /**
+   * Nunca jogou → BACKLOG. Jogou há pouco → PLAYING. Jogou, mas faz tempo
+   * (ou a Steam não informa quando) → PAUSED.
+   */
+  private initialStatus(hoursPlayed: number, lastPlayedAt: Date | null): GameStatus {
+    if (hoursPlayed === 0 && lastPlayedAt === null) return GameStatus.BACKLOG;
+
+    const recent = lastPlayedAt !== null && this.now() - lastPlayedAt.getTime() <= RECENTLY_PLAYED_DAYS * DAY_MS;
+    return recent ? GameStatus.PLAYING : GameStatus.PAUSED;
   }
 
   private async resolveSteamId(profile: SteamProfileRef): Promise<string> {

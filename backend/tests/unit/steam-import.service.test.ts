@@ -46,28 +46,38 @@ describe('SteamImportService', () => {
     ]);
   });
 
-  it('só marca como "Jogando" o que foi jogado nos últimos 30 dias', async () => {
-    const { service, repository } = setup(new InMemoryGameRepository(), [
-      { appId: 620, name: 'Portal 2', playtimeMinutes: 600, lastPlayedAt: daysAgo(30) },
-      { appId: 70, name: 'Half-Life', playtimeMinutes: 600, lastPlayedAt: daysAgo(31) },
-    ]);
+  it('classifica pelo tempo desde a última vez: jogando (até 30 dias), pausado (mais) ou backlog (nunca)', async () => {
+    const steam = new FakeSteamLibraryProvider({
+      [STEAM_ID]: [
+        { appId: 620, name: 'Portal 2', playtimeMinutes: 600, lastPlayedAt: daysAgo(30) },
+        { appId: 70, name: 'Half-Life', playtimeMinutes: 600, lastPlayedAt: daysAgo(31) },
+        { appId: 10, name: 'Counter-Strike', playtimeMinutes: 0, lastPlayedAt: null },
+      ],
+    });
+    const catalog = new FakeGameCatalog({
+      620: { externalId: 72, genre: 'Puzzle', coverUrl: null },
+      70: { externalId: 51, genre: 'Shooter', coverUrl: null },
+      10: { externalId: 5, genre: 'Shooter', coverUrl: null },
+    });
+    const repository = new InMemoryGameRepository();
 
-    await service.import(PROFILE);
+    await new SteamImportService(steam, catalog, repository, () => NOW.getTime()).import(PROFILE);
 
-    const [portal, halfLife] = await repository.findAll();
-    expect(portal.status).toBe(GameStatus.PLAYING);
-    expect(halfLife.status).toBe(GameStatus.BACKLOG);
-    expect(halfLife.lastPlayedAt).toBe(daysAgo(31).toISOString());
+    const byTitle = Object.fromEntries((await repository.findAll()).map((g) => [g.title, g]));
+    expect(byTitle['Portal 2'].status).toBe(GameStatus.PLAYING);
+    expect(byTitle['Half-Life'].status).toBe(GameStatus.PAUSED);
+    expect(byTitle['Half-Life'].lastPlayedAt).toBe(daysAgo(31).toISOString());
+    expect(byTitle['Counter-Strike'].status).toBe(GameStatus.BACKLOG);
   });
 
-  it('jogo com horas mas sem data de última vez não entra como "Jogando"', async () => {
+  it('jogo com horas mas sem data de última vez entra como "Pausado"', async () => {
     const { service, repository } = setup(new InMemoryGameRepository(), [
       { appId: 620, name: 'Portal 2', playtimeMinutes: 600, lastPlayedAt: null },
     ]);
 
     await service.import(PROFILE);
 
-    expect((await repository.findAll())[0].status).toBe(GameStatus.BACKLOG);
+    expect((await repository.findAll())[0].status).toBe(GameStatus.PAUSED);
   });
 
   it('reimportar atualiza horas e data sem duplicar nem mudar o status do jogador', async () => {
