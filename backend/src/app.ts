@@ -1,7 +1,8 @@
-import express, { Express } from 'express';
+import express, { Express, Router } from 'express';
 import { GameController } from './controllers/game.controller';
 import { SteamAuthController } from './controllers/steam-auth.controller';
 import { SteamImportController } from './controllers/steam-import.controller';
+import { requireAccessPassword } from './middlewares/access-password';
 import { errorHandler, notFoundHandler } from './middlewares/error-handler';
 import { GameRepository } from './repositories/game.repository';
 import { createGameRoutes } from './routes/game.routes';
@@ -22,6 +23,10 @@ export interface AppDependencies {
   steamAuthService?: SteamAuthService;
   /** Endereço do frontend, para onde o login redireciona. */
   appUrl?: string;
+  /** Opcional: exige esta senha (HTTP Basic) em todas as rotas, menos /health. */
+  accessPassword?: string;
+  /** Opcional: pasta do frontend compilado, servida na raiz. */
+  staticDir?: string;
 }
 
 /**
@@ -35,27 +40,38 @@ export function createApp({
   steamImportService,
   steamAuthService,
   appUrl = 'http://localhost:5173',
+  accessPassword,
+  staticDir,
 }: AppDependencies): Express {
   const app = express();
+  if (accessPassword) app.use(requireAccessPassword(accessPassword));
   app.use(express.json());
 
   const gameService = new GameService(gameRepository, coverProvider, logger);
   const gameController = new GameController(gameService);
 
-  app.get('/health', (_req, res) => {
+  const api = Router();
+  api.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
-  app.use(
+  api.use(
     '/auth',
     createSteamAuthRoutes(
       new SteamAuthController({ appUrl, auth: steamAuthService, importer: steamImportService }),
     ),
   );
-  app.use(
+  api.use(
     '/games/import',
     createSteamImportRoutes(steamImportService && new SteamImportController(steamImportService)),
   );
-  app.use('/games', createGameRoutes(gameController));
+  api.use('/games', createGameRoutes(gameController));
+
+  // Mesmas rotas na raiz (MCP, curl) e sob /api (frontend: em dev o proxy do Vite tira o prefixo;
+  // em produção o navegador chama /api direto).
+  app.use(api);
+  app.use('/api', api);
+
+  if (staticDir) app.use(express.static(staticDir));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

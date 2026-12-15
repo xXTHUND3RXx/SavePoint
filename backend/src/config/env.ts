@@ -11,6 +11,14 @@ export interface AppConfig {
   steamApiKey: string | null;
   /** Endereço do frontend (login com a Steam volta para ele). */
   appUrl: string;
+  /** Senha única de acesso ao app; `null` = sem senha. */
+  accessPassword: string | null;
+  /** Conexão PostgreSQL (Neon/Vercel). Sem ela, os jogos ficam no arquivo JSON. */
+  databaseUrl: string | null;
+  /** Em produção a senha é obrigatória. */
+  isProduction: boolean;
+  /** Pasta do frontend compilado (existe depois de `npm run build`). */
+  staticDir: string;
 }
 
 /** Carrega o arquivo .env, se existir. */
@@ -20,6 +28,13 @@ export function loadEnvFile(path = resolve(BACKEND_ROOT, '.env')): void {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
+}
+
+/** APP_URL explícita, ou o domínio de produção que a Vercel informa, ou o servidor do Vite. */
+function resolveAppUrl(env: NodeJS.ProcessEnv): string {
+  const vercelHost = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const url = env.APP_URL?.trim() || (vercelHost ? `https://${vercelHost}` : 'http://localhost:5173');
+  return url.replace(/\/+$/, '');
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -36,6 +51,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     dataFile: resolve(BACKEND_ROOT, env.DATA_FILE ?? 'data/games.json'),
     igdb: clientId && clientSecret ? { clientId, clientSecret } : null,
     steamApiKey: env.STEAM_API_KEY?.trim() || null,
-    appUrl: (env.APP_URL?.trim() || 'http://localhost:5173').replace(/\/+$/, ''),
+    accessPassword: env.ACCESS_PASSWORD || null,
+    databaseUrl: env.DATABASE_URL?.trim() || env.POSTGRES_URL?.trim() || null,
+    isProduction: env.NODE_ENV === 'production' || Boolean(env.RAILWAY_ENVIRONMENT) || Boolean(env.VERCEL),
+    staticDir: resolve(BACKEND_ROOT, '..', 'frontend', 'dist'),
+    appUrl: resolveAppUrl(env),
   };
 }
