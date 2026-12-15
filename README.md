@@ -47,6 +47,47 @@ Para obter as chaves, crie um app em <https://dev.twitch.tv/console/apps> (a IGD
 
 Para importar a biblioteca da Steam, preencha também `STEAM_API_KEY` (gerada em <https://steamcommunity.com/dev/apikey>) e deixe os detalhes dos jogos do perfil como públicos. Na tela, o botão **Entrar com a Steam** faz o login e importa a biblioteca.
 
+## Colocar no ar (Vercel)
+
+O frontend vai como site estático e o backend como uma função da Vercel no mesmo domínio. Como a Vercel não guarda arquivos entre requisições, os jogos ficam num **PostgreSQL** (o repositório cria a tabela sozinho).
+
+1. Suba o repositório no GitHub e, na [Vercel](https://vercel.com), faça **Add New → Project** e importe-o. Em *Framework Preset* deixe **Other**; o `vercel.json` já define instalação, build e saída.
+2. Em **Storage** (ou Marketplace), crie um banco **Neon (Postgres)** e conecte-o ao projeto. A integração define `DATABASE_URL` (e `POSTGRES_URL`) sozinha.
+3. Em **Settings → Environment Variables**, defina:
+
+   | Variável | Valor |
+   | --- | --- |
+   | `ACCESS_PASSWORD` | uma senha forte (o navegador pede ao abrir o app; o usuário pode ser qualquer um) |
+   | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | chaves da IGDB |
+   | `STEAM_API_KEY` | chave da Steam |
+   | `APP_URL` | *(opcional)* seu domínio próprio; sem ela, usa o domínio `*.vercel.app` do projeto |
+
+4. Faça o deploy. Depois confirme em `https://seu-projeto.vercel.app/api/health` (deve responder `{"status":"ok"}`).
+
+A função se recusa a funcionar sem `ACCESS_PASSWORD` ou sem `DATABASE_URL` e responde o motivo. O app não tem contas de usuário: a senha é a única proteção da API (a página em si é estática e pública, mas sem a senha ela não carrega nenhum dado). A importação da Steam de uma biblioteca grande pode levar dezenas de segundos; o limite da função está em 60 s.
+
+Para usar o banco localmente, preencha `DATABASE_URL` no `backend/.env`; vazio, os jogos ficam em `backend/data/games.json`.
+
+## Colocar no ar (Railway)
+
+O backend serve também o frontend compilado, então é um serviço só.
+
+1. Suba o repositório no GitHub e, no [Railway](https://railway.com), crie um projeto com **Deploy from GitHub repo**. O `railway.json` já define o build (`npm run build`), o start (`npm start`) e o healthcheck (`/health`).
+2. Em **Settings → Volumes**, crie um volume montado em `/data` (sem ele, os jogos somem a cada deploy).
+3. Em **Variables**, defina:
+
+   | Variável | Valor |
+   | --- | --- |
+   | `ACCESS_PASSWORD` | uma senha forte (o navegador pede ao abrir o app; o usuário pode ser qualquer um) |
+   | `DATA_FILE` | `/data/games.json` |
+   | `APP_URL` | o endereço público, ex.: `https://savepoint-production.up.railway.app` |
+   | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | chaves da IGDB |
+   | `STEAM_API_KEY` | chave da Steam |
+
+4. Em **Settings → Networking**, clique em **Generate Domain** e copie o endereço para `APP_URL` (faça um redeploy depois).
+
+Em produção o servidor se recusa a subir sem `ACCESS_PASSWORD`: o app não tem contas de usuário, a senha é a única proteção. Para testar localmente como produção: `npm run build` e, com `NODE_ENV=production` e `ACCESS_PASSWORD` definidos, `npm start`.
+
 ## Como rodar os testes
 
 Da raiz do projeto:
