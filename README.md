@@ -45,6 +45,8 @@ npm run dev            # API em http://localhost:3333
 Sem as chaves da IGDB a API funciona normalmente, só não busca as capas sozinha.
 Para obter as chaves, crie um app em <https://dev.twitch.tv/console/apps> (a IGDB usa login da Twitch).
 
+Para importar a biblioteca da Steam, preencha também `STEAM_API_KEY` (gerada em <https://steamcommunity.com/dev/apikey>) e deixe os detalhes dos jogos do perfil como públicos.
+
 ## Como rodar os testes
 
 Da raiz do projeto:
@@ -70,6 +72,7 @@ Ou dentro de `backend/`:
 | `POST`  | `/games`            | Cadastrar jogo        |
 | `GET`   | `/games`            | Listar jogos (aceita `?status=` e `?platform=`) |
 | `PATCH` | `/games/:id/status` | Atualizar status      |
+| `POST`  | `/games/import/steam` | Importar a biblioteca da Steam (`{ "steamId": "..." }`) |
 
 ### Status de progresso
 

@@ -8,7 +8,7 @@ SavePoint: aplicação para jogadores organizarem a biblioteca de jogos, acompan
 
 - `backend/`: API REST em Node.js + TypeScript + Express 5, testes com Jest. **Implementado.**
 - `mcp/savepoint-mcp-server/`: servidor MCP (stdio) que chama a API do backend. **Implementado.** Registrado em `.mcp.json` na raiz.
-- `frontend/`: ainda não existe. Será uma pasta irmã de `backend/`.
+- `frontend/`: interface web em React + Vite + TypeScript, testes com Vitest + Testing Library. **Implementado.**
 
 ## MCP — `mcp/savepoint-mcp-server/`
 
@@ -16,6 +16,14 @@ SavePoint: aplicação para jogadores organizarem a biblioteca de jogos, acompan
 - Não acessa o arquivo JSON direto: depende do backend rodando em `http://localhost:3333` (`SAVEPOINT_API_URL` muda a porta; só aceita HTTP local).
 - Projeto independente do `backend/`: tem `package.json` e `node_modules` próprios. Compilar com `npm run mcp:build` na raiz (gera `build/`, ignorado pelo git).
 - Se mudar o contrato da API (rotas, status, formato `{ data, total }`), atualize `src/index.ts` do MCP.
+
+## Frontend — `frontend/`
+
+- `npm run dev` (porta 5173; na raiz: `npm run dev:frontend`). Precisa do backend rodando.
+- O backend não tem CORS: o navegador chama `/api/...` e o proxy do Vite repassa para `http://localhost:3333` (`SAVEPOINT_API_URL` muda o destino).
+- `src/types.ts` espelha o contrato da API; `src/api/games.ts` é o único lugar que faz `fetch` (`createGamesApi`, erros viram `ApiError`).
+- `App` recebe `api` por prop: os testes injetam uma API falsa, nunca chamam o backend real.
+- `npm run typecheck`, `npm test` e `npm run build` devem passar. `npm test` na raiz roda backend e frontend.
 
 ## Comandos
 
@@ -88,7 +96,17 @@ interface Game {
 | `POST`  | `/games`            | 201 `{ data: Game }` |
 | `GET`   | `/games?status=&platform=` | 200 `{ data: Game[], total }` |
 | `PATCH` | `/games/:id/status` | 200 `{ data: Game }` (404 se não existir) |
+| `POST`  | `/games/import/steam` | 200 `{ data: { imported, updated, unchanged, skipped } }` |
 | `GET`   | `/health`           | 200 `{ status: 'ok' }` |
+
+## Importação da Steam
+
+- `POST /games/import/steam` com `{ steamId }`: aceita SteamID64, nome da URL personalizada ou link do perfil. Erros: 400 (formato), 404 (perfil não existe), 422 (nenhum jogo visível: perfil privado), 502 (Steam fora), 503 (sem configuração).
+- Exige `STEAM_API_KEY` **e** as credenciais da IGDB; sem as duas, `server.ts` não injeta `steamImportService` e a rota responde 503.
+- `SteamService` (implementa `SteamLibraryProvider`) lê a biblioteca; `IgdbService` (implementa também `GameCatalog`) converte appid da Steam em `externalId`/gênero/capa via `external_games`. `SteamImportService` orquestra.
+- Regras: plataforma `PC (Steam)`; horas = minutos/60 (1 casa); status inicial `PLAYING` se há horas, senão `BACKLOG`. Jogo já existente (mesmo `externalId`) só tem as horas atualizadas: o status do jogador nunca é sobrescrito. Jogos que a IGDB não reconhece vão em `skipped`.
+- A consulta `external_game_source = 1` da IGDB só foi testada com fetch falso; confirme com credenciais reais.
+- Os testes usam `FakeSteamLibraryProvider` e `FakeGameCatalog`; nunca chamam a Steam real.
 
 ## IGDB
 
@@ -109,6 +127,13 @@ interface Game {
 ## Armazenamento
 
 Por enquanto não há banco de dados. `JsonFileGameRepository` carrega o arquivo uma vez, mantém em memória e regrava o arquivo inteiro a cada alteração (escritas enfileiradas). O arquivo `backend/data/*.json` está no `.gitignore`. Para migrar para banco, crie outra implementação de `GameRepository` e troque em `server.ts`.
+
+## Commits
+
+- Mensagens em **português** seguindo Conventional Commits: `tipo(escopo): descrição no imperativo, minúscula, sem ponto final`.
+- Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `build`, `ci`. Escopos usados: `backend`, `frontend`, `mcp`, `skills`.
+- Corpo opcional, explicando o quê e o porquê. Um commit por assunto: separe código de cada pacote e documentação.
+- Só faça commit quando o usuário pedir; antes, `typecheck` e `npm test` devem passar.
 
 ## Versões
 
