@@ -1,4 +1,5 @@
 import { CoverProvider } from './cover-provider';
+import { CatalogEntry, GameCatalog } from './game-catalog';
 
 export interface IgdbCredentials {
   clientId: string;
@@ -7,6 +8,12 @@ export interface IgdbCredentials {
 
 export const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 export const IGDB_GAMES_URL = 'https://api.igdb.com/v4/games';
+export const IGDB_EXTERNAL_GAMES_URL = 'https://api.igdb.com/v4/external_games';
+
+/** Máximo de registros por consulta da IGDB. */
+const IGDB_PAGE_SIZE = 500;
+/** Origem "Steam" em external_game_source. */
+const STEAM_SOURCE_ID = 1;
 export const IGDB_IMAGE_BASE_URL = 'https://images.igdb.com/igdb/image/upload/t_cover_big';
 
 /** Margem para renovar o token antes de ele expirar de fato. */
@@ -22,6 +29,15 @@ interface IgdbGame {
   cover?: { image_id?: string };
 }
 
+interface IgdbExternalGame {
+  uid: string;
+  game?: { id: number; genres?: { name: string }[]; cover?: { image_id?: string } };
+}
+
+function coverUrlFrom(imageId?: string): string | null {
+  return imageId ? `${IGDB_IMAGE_BASE_URL}/${imageId}.jpg` : null;
+}
+
 export class IgdbError extends Error {
   constructor(message: string) {
     super(message);
@@ -34,7 +50,7 @@ export class IgdbError extends Error {
  * A autenticação é feita pela Twitch (client credentials) e o token
  * fica guardado até perto de expirar.
  */
-export class IgdbService implements CoverProvider {
+export class IgdbService implements CoverProvider, GameCatalog {
   private token?: { value: string; expiresAt: number };
 
   constructor(
@@ -44,9 +60,40 @@ export class IgdbService implements CoverProvider {
   ) {}
 
   async findCoverUrl(externalId: number): Promise<string | null> {
+    const games = await this.query<IgdbGame>(IGDB_GAMES_URL, `fields cover.image_id; where id = ${externalId};`);
+    return coverUrlFrom(games[0]?.cover?.image_id);
+  }
+
+  async findBySteamAppIds(appIds: number[]): Promise<Map<number, CatalogEntry>> {
+    const found = new Map<number, CatalogEntry>();
+
+    for (let start = 0; start < appIds.length; start += IGDB_PAGE_SIZE) {
+      const uids = appIds
+        .slice(start, start + IGDB_PAGE_SIZE)
+        .map((id) => `"${id}"`)
+        .join(',');
+      const rows = await this.query<IgdbExternalGame>(
+        IGDB_EXTERNAL_GAMES_URL,
+        `fields uid, game.id, game.genres.name, game.cover.image_id; ` +
+          `where external_game_source = ${STEAM_SOURCE_ID} & uid = (${uids}); limit ${IGDB_PAGE_SIZE};`,
+      );
+
+      for (const row of rows) {
+        if (!row.game) continue;
+        found.set(Number(row.uid), {
+          externalId: row.game.id,
+          genre: row.game.genres?.[0]?.name ?? '',
+          coverUrl: coverUrlFrom(row.game.cover?.image_id),
+        });
+      }
+    }
+    return found;
+  }
+
+  private async query<T>(url: string, body: string): Promise<T[]> {
     const token = await this.getAccessToken();
 
-    const response = await this.fetchFn(IGDB_GAMES_URL, {
+    const response = await this.fetchFn(url, {
       method: 'POST',
       headers: {
         'Client-ID': this.credentials.clientId,
@@ -54,7 +101,7 @@ export class IgdbService implements CoverProvider {
         Accept: 'application/json',
         'Content-Type': 'text/plain',
       },
-      body: `fields cover.image_id; where id = ${externalId};`,
+      body,
     });
 
     if (response.status === 401) this.token = undefined;
@@ -62,9 +109,7 @@ export class IgdbService implements CoverProvider {
       throw new IgdbError(`IGDB respondeu com status ${response.status}.`);
     }
 
-    const games = (await response.json()) as IgdbGame[];
-    const imageId = games[0]?.cover?.image_id;
-    return imageId ? `${IGDB_IMAGE_BASE_URL}/${imageId}.jpg` : null;
+    return (await response.json()) as T[];
   }
 
   private async getAccessToken(): Promise<string> {

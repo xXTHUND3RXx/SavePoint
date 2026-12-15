@@ -8,6 +8,7 @@ export interface AppConfig {
   port: number;
   dataFile: string;
   igdb: IgdbCredentials | null;
+  steamApiKey: string | null;
 }
 
 /** Carrega o arquivo .env, se existir. */
@@ -32,5 +33,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port,
     dataFile: resolve(BACKEND_ROOT, env.DATA_FILE ?? 'data/games.json'),
     igdb: clientId && clientSecret ? { clientId, clientSecret } : null,
+    steamApiKey: env.STEAM_API_KEY?.trim() || null,
   };
 }

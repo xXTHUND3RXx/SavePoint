@@ -28,6 +28,11 @@ export class InMemoryGameRepository implements GameRepository {
     return game ? { ...game } : undefined;
   }
 
+  async findByExternalId(externalId: number): Promise<Game | undefined> {
+    const game = this.games.find((item) => item.externalId === externalId);
+    return game ? { ...game } : undefined;
+  }
+
   async create(data: NewGame): Promise<Game> {
     const game: Game = { id: this.nextId++, ...data };
     this.games.push(game);
@@ -39,6 +44,14 @@ export class InMemoryGameRepository implements GameRepository {
     if (!game) return undefined;
 
     game.status = status;
+    return { ...game };
+  }
+
+  async updateHoursPlayed(id: number, hoursPlayed: number): Promise<Game | undefined> {
+    const game = this.games.find((item) => item.id === id);
+    if (!game) return undefined;
+
+    game.hoursPlayed = hoursPlayed;
     return { ...game };
   }
 }

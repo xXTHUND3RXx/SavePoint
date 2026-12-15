@@ -55,6 +55,17 @@ describe('JsonFileGameRepository', () => {
     expect((await readSaved())[0].status).toBe(GameStatus.COMPLETED);
   });
 
+  it('persiste a atualização de horas e encontra por id da IGDB', async () => {
+    const { id: _id, ...data } = makeGame({ externalId: 77 });
+    const repository = new JsonFileGameRepository(filePath);
+    const created = await repository.create(data);
+
+    await repository.updateHoursPlayed(created.id, 8);
+
+    expect((await readSaved())[0].hoursPlayed).toBe(8);
+    expect((await repository.findByExternalId(77))?.id).toBe(created.id);
+  });
+
   it('não perde jogos em cadastros simultâneos', async () => {
     const { id: _id, ...data } = makeGame();
     const repository = new JsonFileGameRepository(filePath);

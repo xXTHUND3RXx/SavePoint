@@ -1,6 +1,8 @@
 import { Game, GameStatus } from '../../src/models/game';
 import { CoverProvider } from '../../src/services/cover-provider';
+import { CatalogEntry, GameCatalog } from '../../src/services/game-catalog';
 import { Logger } from '../../src/services/game.service';
+import { SteamLibraryProvider, SteamOwnedGame } from '../../src/services/steam-library-provider';
 
 /** IGDB falsa: devolve capas a partir de um mapa externalId → url. */
 export class FakeCoverProvider implements CoverProvider {
@@ -42,3 +44,32 @@ export function makeGamePayload(overrides: Record<string, unknown> = {}): Record
     ...overrides,
   };
 }
+
+/** Steam falsa: biblioteca por SteamID e nomes personalizados por vanity. */
+export class FakeSteamLibraryProvider implements SteamLibraryProvider {
+  constructor(
+    private readonly libraries: Record<string, SteamOwnedGame[]> = {},
+    private readonly vanities: Record<string, string> = {},
+  ) {}
+
+  async resolveVanityUrl(vanityName: string): Promise<string | null> {
+    return this.vanities[vanityName] ?? null;
+  }
+
+  async getOwnedGames(steamId: string): Promise<SteamOwnedGame[]> {
+    return this.libraries[steamId] ?? [];
+  }
+}
+
+/** Catálogo falso: mapa appid da Steam → entrada da IGDB. */
+export class FakeGameCatalog implements GameCatalog {
+  constructor(private readonly entries: Record<number, CatalogEntry> = {}) {}
+
+  async findBySteamAppIds(appIds: number[]): Promise<Map<number, CatalogEntry>> {
+    const found = new Map<number, CatalogEntry>();
+    for (const id of appIds) if (this.entries[id]) found.set(id, this.entries[id]);
+    return found;
+  }
+}
+
+export const STEAM_ID = '76561198000000000';

@@ -22,6 +22,10 @@ export class JsonFileGameRepository implements GameRepository {
     return (await this.load()).findById(id);
   }
 
+  async findByExternalId(externalId: number): Promise<Game | undefined> {
+    return (await this.load()).findByExternalId(externalId);
+  }
+
   async create(data: NewGame): Promise<Game> {
     const store = await this.load();
     const game = await store.create(data);
@@ -32,6 +36,13 @@ export class JsonFileGameRepository implements GameRepository {
   async updateStatus(id: number, status: GameStatus): Promise<Game | undefined> {
     const store = await this.load();
     const game = await store.updateStatus(id, status);
+    if (game) await this.persist(store);
+    return game;
+  }
+
+  async updateHoursPlayed(id: number, hoursPlayed: number): Promise<Game | undefined> {
+    const store = await this.load();
+    const game = await store.updateHoursPlayed(id, hoursPlayed);
     if (game) await this.persist(store);
     return game;
   }

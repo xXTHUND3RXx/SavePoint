@@ -1,4 +1,5 @@
 import {
+  IGDB_EXTERNAL_GAMES_URL,
   IGDB_GAMES_URL,
   IGDB_IMAGE_BASE_URL,
   IgdbError,
@@ -18,12 +19,12 @@ function jsonResponse(body: unknown, status = 200): Response {
 /** fetch falso que responde ao token da Twitch e às consultas da IGDB. */
 function makeFetch(igdbResponses: Array<() => Response>, tokenStatus = 200) {
   let igdbCall = 0;
-  const fetchMock = jest.fn(async (input: string | URL | Request) => {
+  const fetchMock = jest.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith(TWITCH_TOKEN_URL)) {
       return jsonResponse({ access_token: 'token-123', expires_in: 3600 }, tokenStatus);
     }
-    if (url === IGDB_GAMES_URL) return igdbResponses[igdbCall++]();
+    if (url === IGDB_GAMES_URL || url === IGDB_EXTERNAL_GAMES_URL) return igdbResponses[igdbCall++]();
     throw new Error(`URL inesperada: ${url}`);
   });
   return fetchMock;
@@ -105,5 +106,47 @@ describe('IgdbService', () => {
     const service = new IgdbService(credentials, fetchMock as unknown as typeof fetch);
 
     await expect(service.findCoverUrl(1)).rejects.toThrow('Falha ao autenticar');
+  });
+
+  describe('findBySteamAppIds', () => {
+    it('relaciona appids da Steam com jogos da IGDB (id, gênero e capa)', async () => {
+      const fetchMock = makeFetch([
+        () =>
+          jsonResponse([
+            { uid: '620', game: { id: 72, genres: [{ name: 'Puzzle' }], cover: { image_id: 'co1' } } },
+            { uid: '70', game: { id: 51 } },
+            { uid: '5' },
+          ]),
+      ]);
+      const service = new IgdbService(credentials, fetchMock as unknown as typeof fetch);
+
+      const found = await service.findBySteamAppIds([620, 70, 5]);
+
+      expect([...found.entries()]).toEqual([
+        [620, { externalId: 72, genre: 'Puzzle', coverUrl: `${IGDB_IMAGE_BASE_URL}/co1.jpg` }],
+        [70, { externalId: 51, genre: '', coverUrl: null }],
+      ]);
+      const body = String(fetchMock.mock.calls.find(([url]) => url === IGDB_EXTERNAL_GAMES_URL)?.[1]?.body);
+      expect(body).toContain('uid = ("620","70","5")');
+    });
+
+    it('divide a consulta em lotes de 500 ids', async () => {
+      const fetchMock = makeFetch([() => jsonResponse([]), () => jsonResponse([])]);
+      const service = new IgdbService(credentials, fetchMock as unknown as typeof fetch);
+
+      await service.findBySteamAppIds(Array.from({ length: 501 }, (_, i) => i + 1));
+
+      const queries = fetchMock.mock.calls.filter(([url]) => url === IGDB_EXTERNAL_GAMES_URL);
+      expect(queries).toHaveLength(2);
+      expect(tokenCalls(fetchMock)).toBe(1);
+    });
+
+    it('não consulta a IGDB sem appids', async () => {
+      const fetchMock = makeFetch([]);
+      const service = new IgdbService(credentials, fetchMock as unknown as typeof fetch);
+
+      expect((await service.findBySteamAppIds([])).size).toBe(0);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

@@ -70,4 +70,20 @@ describe('InMemoryGameRepository', () => {
     expect((await repository.findById(1))?.title).toBe('Hades');
     expect(library[0].title).toBe('Hades');
   });
+
+  it('encontra um jogo pelo id da IGDB', async () => {
+    const repository = new InMemoryGameRepository([makeGame({ id: 1, externalId: 77 })]);
+
+    expect((await repository.findByExternalId(77))?.id).toBe(1);
+    expect(await repository.findByExternalId(78)).toBeUndefined();
+  });
+
+  it('atualiza as horas jogadas sem mexer no status', async () => {
+    const repository = new InMemoryGameRepository([makeGame({ id: 1, status: GameStatus.COMPLETED })]);
+
+    const updated = await repository.updateHoursPlayed(1, 12.5);
+
+    expect(updated).toMatchObject({ hoursPlayed: 12.5, status: GameStatus.COMPLETED });
+    expect(await repository.updateHoursPlayed(99, 1)).toBeUndefined();
+  });
 });
