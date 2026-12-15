@@ -79,14 +79,14 @@ interface Game {
   title: string;
   genre: string;
   platform: string;
-  status: GameStatus;  // 'BACKLOG' | 'PLAYING' | 'COMPLETED'
+  status: GameStatus;  // 'BACKLOG' | 'PLAYING' | 'PAUSED' | 'COMPLETED'
   hoursPlayed: number; // >= 0
   lastPlayedAt: string | null; // ISO 8601; null = nunca jogou / não se sabe
   coverUrl: string;    // '' quando não há capa
 }
 ```
 
-- `BACKLOG` = ainda não começou · `PLAYING` = está jogando · `COMPLETED` = concluído.
+- `BACKLOG` = ainda não começou · `PLAYING` = está jogando · `PAUSED` = já jogou, mas parou · `COMPLETED` = concluído.
 - No cadastro, `status` padrão é `BACKLOG`, `hoursPlayed` padrão é `0` e `lastPlayedAt` padrão é `null` (aceita data ISO, normalizada com `toISOString`).
 - Jogos salvos antes de `lastPlayedAt` existir são lidos com `lastPlayedAt: null`.
 - Se `coverUrl` não vier no cadastro, o `GameService` busca na IGDB pelo `externalId`. **Falha da IGDB não impede o cadastro**: o jogo é salvo com `coverUrl: ''` e um aviso vai para o log.
@@ -113,7 +113,7 @@ interface Game {
 - `POST /games/import/steam` com `{ steamId }`: aceita SteamID64, nome da URL personalizada ou link do perfil. Erros: 400 (formato), 404 (perfil não existe), 422 (nenhum jogo visível: perfil privado), 502 (Steam fora), 503 (sem configuração).
 - Exige `STEAM_API_KEY` **e** as credenciais da IGDB; sem as duas, `server.ts` não injeta `steamImportService` e a rota responde 503.
 - `SteamService` (implementa `SteamLibraryProvider`) lê a biblioteca; `IgdbService` (implementa também `GameCatalog`) converte appid da Steam em `externalId`/gênero/capa via `external_games`. `SteamImportService` orquestra.
-- Regras: plataforma `PC (Steam)`; horas = minutos/60 (1 casa); `lastPlayedAt` vem de `rtime_last_played`. Status inicial `PLAYING` só se jogou nos últimos `RECENTLY_PLAYED_DAYS` (30) dias; senão `BACKLOG`. Jogo já existente (mesmo `externalId`) só tem horas e `lastPlayedAt` atualizados: o status do jogador nunca é sobrescrito. Jogos que a IGDB não reconhece vão em `skipped`.
+- Regras: plataforma `PC (Steam)`; horas = minutos/60 (1 casa); `lastPlayedAt` vem de `rtime_last_played`. Status inicial: `PLAYING` se jogou nos últimos `RECENTLY_PLAYED_DAYS` (30) dias; `PAUSED` se já jogou mas faz mais tempo (ou a Steam não informa a data); `BACKLOG` se nunca jogou. Jogo já existente (mesmo `externalId`) só tem horas e `lastPlayedAt` atualizados: o status do jogador nunca é sobrescrito. Jogos que a IGDB não reconhece vão em `skipped`.
 - A consulta `external_game_source = 1` da IGDB só foi testada com fetch falso; confirme com credenciais reais.
 - Os testes usam `FakeSteamLibraryProvider` e `FakeGameCatalog`; nunca chamam a Steam real.
 

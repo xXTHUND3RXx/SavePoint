@@ -81,6 +81,7 @@ Ou dentro de `backend/`:
 | ----------- | ------------------ |
 | `BACKLOG`   | Ainda não começou  |
 | `PLAYING`   | Está jogando       |
+| `PAUSED`    | Já jogou, mas parou |
 | `COMPLETED` | Jogo concluído     |
 
 ### Exemplos
