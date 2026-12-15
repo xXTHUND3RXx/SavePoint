@@ -57,14 +57,14 @@ O frontend vai como site estático e o backend como uma função da Vercel no me
 
    | Variável | Valor |
    | --- | --- |
-   | `ACCESS_PASSWORD` | uma senha forte (o navegador pede ao abrir o app; o usuário pode ser qualquer um) |
+   | `OPEN_ACCESS` | `true` para deixar o app **aberto, sem senha** (ex.: demonstração para avaliadores). Ou use `ACCESS_PASSWORD` no lugar, com uma senha forte (o navegador pede ao abrir; o usuário pode ser qualquer um) |
    | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | chaves da IGDB |
    | `STEAM_API_KEY` | chave da Steam |
    | `APP_URL` | *(opcional)* seu domínio próprio; sem ela, usa o domínio `*.vercel.app` do projeto |
 
 4. Faça o deploy. Depois confirme em `https://seu-projeto.vercel.app/api/health` (deve responder `{"status":"ok"}`).
 
-A função se recusa a funcionar sem `ACCESS_PASSWORD` ou sem `DATABASE_URL` e responde o motivo. O app não tem contas de usuário: a senha é a única proteção da API (a página em si é estática e pública, mas sem a senha ela não carrega nenhum dado). A importação da Steam de uma biblioteca grande pode levar dezenas de segundos; o limite da função está em 60 s.
+A função se recusa a funcionar sem `DATABASE_URL`, e sem `ACCESS_PASSWORD` ou `OPEN_ACCESS=true`, e responde o motivo. O app não tem contas de usuário: com `OPEN_ACCESS=true` **qualquer pessoa com o link vê e altera a biblioteca** (e cada login com a Steam importa os jogos daquela conta para a mesma lista); com `ACCESS_PASSWORD`, a senha é a única proteção da API. Remova `OPEN_ACCESS` e defina a senha quando a demonstração acabar. A importação da Steam de uma biblioteca grande pode levar dezenas de segundos; o limite da função está em 60 s.
 
 Para usar o banco localmente, preencha `DATABASE_URL` no `backend/.env`; vazio, os jogos ficam em `backend/data/games.json`.
 
@@ -78,7 +78,7 @@ O backend serve também o frontend compilado, então é um serviço só.
 
    | Variável | Valor |
    | --- | --- |
-   | `ACCESS_PASSWORD` | uma senha forte (o navegador pede ao abrir o app; o usuário pode ser qualquer um) |
+   | `ACCESS_PASSWORD` | uma senha forte (o navegador pede ao abrir o app; o usuário pode ser qualquer um). Alternativa: `OPEN_ACCESS=true` para deixar aberto |
    | `DATA_FILE` | `/data/games.json` |
    | `APP_URL` | o endereço público, ex.: `https://savepoint-production.up.railway.app` |
    | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | chaves da IGDB |
@@ -86,7 +86,7 @@ O backend serve também o frontend compilado, então é um serviço só.
 
 4. Em **Settings → Networking**, clique em **Generate Domain** e copie o endereço para `APP_URL` (faça um redeploy depois).
 
-Em produção o servidor se recusa a subir sem `ACCESS_PASSWORD`: o app não tem contas de usuário, a senha é a única proteção. Para testar localmente como produção: `npm run build` e, com `NODE_ENV=production` e `ACCESS_PASSWORD` definidos, `npm start`.
+Em produção o servidor se recusa a subir sem `ACCESS_PASSWORD` (ou `OPEN_ACCESS=true`): o app não tem contas de usuário, a senha é a única proteção. Para testar localmente como produção: `npm run build` e, com `NODE_ENV=production` e `ACCESS_PASSWORD` definidos, `npm start`.
 
 ## Como rodar os testes
 

@@ -30,7 +30,7 @@ SavePoint: aplicação para jogadores organizarem a biblioteca de jogos, acompan
 
 - Frontend estático (`frontend/dist`, servido pela CDN da Vercel) + uma função serverless `api/index.ts` que reaproveita o mesmo app Express (`createDefaultApp`, em `backend/src/create-default-app.ts`). `vercel.json` define install/build/output e o rewrite `/api/(.*)` → `/api` (o Express enxerga a URL original, com `/api`).
 - **A Vercel não tem disco persistente**: exige `DATABASE_URL` (Postgres, ex.: Neon via Marketplace; `POSTGRES_URL` também é aceita). `PostgresGameRepository` cria a tabela `games` na primeira consulta. Sem `DATABASE_URL`, `createDefaultApp` usa o `JsonFileGameRepository` (dev e Railway).
-- A função **falha fechada**: sem `ACCESS_PASSWORD` ou sem `DATABASE_URL` responde 500 com a explicação, em vez de subir aberta ou perder dados.
+- A função **falha fechada**: sem `DATABASE_URL`, ou sem `ACCESS_PASSWORD` e sem `OPEN_ACCESS=true`, responde 500 com a explicação, em vez de subir aberta ou perder dados.
 - `APP_URL` cai para `https://$VERCEL_PROJECT_PRODUCTION_URL` quando não definida.
 - Como o frontend estático é público, a senha só protege a API (o navegador abre o diálogo de senha na primeira chamada a `/api`).
 - Os testes do `PostgresGameRepository` usam PGlite (Postgres real em memória), que exige `--experimental-vm-modules`; por isso os scripts `test*` do backend chamam o Jest via `node --experimental-vm-modules`.
@@ -40,7 +40,7 @@ SavePoint: aplicação para jogadores organizarem a biblioteca de jogos, acompan
 
 - **Um único serviço**: `npm run build` (raiz) instala e compila backend e frontend; `npm start` sobe o backend, que serve também `frontend/dist` na raiz. Config em `railway.json` (healthcheck em `/health`).
 - As rotas existem na raiz (`/games`, usado por MCP/curl) **e** sob `/api` (`/api/games`, usado pelo frontend). Em dev o proxy do Vite tira o `/api`; em produção o Express atende direto.
-- **Senha de acesso**: `ACCESS_PASSWORD` ativa HTTP Basic em tudo, menos `/health` e `/api/health`. Em produção (`NODE_ENV=production` ou `RAILWAY_ENVIRONMENT` definido) o servidor **não sobe sem ela**. O app não tem contas de usuário: a senha é a única proteção.
+- **Senha de acesso**: `ACCESS_PASSWORD` ativa HTTP Basic em tudo, menos `/health` e `/api/health`. Em produção (`NODE_ENV=production` ou `RAILWAY_ENVIRONMENT` definido) o servidor **não sobe sem ela**, a menos que `OPEN_ACCESS=true` (abertura deliberada, ex.: demonstração; o servidor avisa no log, e se `ACCESS_PASSWORD` também existir a senha vale). O app não tem contas de usuário: a senha é a única proteção, e com `OPEN_ACCESS` qualquer pessoa com o link altera a biblioteca (e cada login Steam importa para a mesma lista).
 - Variáveis em produção: `ACCESS_PASSWORD`, `APP_URL` (endereço público; o login da Steam volta para ele), `DATA_FILE` num volume persistente (ex.: `/data/games.json`), mais `IGDB_*` e `STEAM_API_KEY`.
 - Sem disco persistente o `games.json` some a cada deploy.
 
